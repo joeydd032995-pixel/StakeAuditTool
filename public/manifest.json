@@ -1,0 +1,1 @@
+{"py": ["__init__.py", "__main__.py", "catalog_tests.py", "catalog_tests2.py", "cli.py", "fresh.py", "games.py", "ingest.py", "model.py", "publish.py", "report.py", "stats.py", "synthetic.py", "verify.py"], "demo": ["synthetic-day-01.json", "synthetic-day-02.json", "synthetic-day-03.json", "synthetic-day-04.json", "synthetic-day-05.json", "synthetic-day-06.json"]}

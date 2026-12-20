@@ -1,0 +1,27 @@
+{
+ "cold_fixture": {
+  "cold_filtered_groups": 68,
+  "fresh_gap_sc_per_batch_min": 0.0,
+  "fresh_lt100_z_min": 4.0,
+  "fresh_reps_ge_observed_max": 0,
+  "groups": 80,
+  "mismatches": 0,
+  "observed_below100": 75,
+  "records": 20000,
+  "stratified_lt100_z_min": 4.0,
+  "stratified_reps_ge_observed_max": 0,
+  "t16_ks_mc_p_max": 0.01,
+  "verified_sc_bets": 20000
+ },
+ "description": "Synthetic-fixture expectations only. No real player data is bundled or referenced. The fair fixture is fair by construction (uniform random server seeds); the cold fixture has deliberately filtered seed assignment (see stake_audit/synthetic.py generate_cold). Observed counts are exact for the bundled fixtures; z-scores are checked against thresholds with wide margins so Monte Carlo stream details cannot flip a verdict.",
+ "fair_fixture": {
+  "fresh_lt100_z_abs_max": 2.5,
+  "groups": 16,
+  "mismatches": 0,
+  "observed_below100": 7,
+  "records": 11200,
+  "stratified_lt100_z_abs_max": 2.0,
+  "t16_ks_mc_p_min": 0.01,
+  "verified_sc_bets": 11200
+ }
+}
