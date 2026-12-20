@@ -19,6 +19,7 @@
     <label>Your archive files <span class="hint">(daily JSON files from your bet archive, or a pre-parsed CSV; select them all at once)</span>
       <input id="files" type="file" multiple accept=".json,.csv"></label>
     <p class="hint">Only archive files are needed (no server seeds). Names, emails, IDs and other unneeded fields are removed on load, and original file names are discarded.</p>
+    <label class="ghost"><input type="checkbox" id="ghost"> <b>Ghost mode</b> &mdash; after the audit, allow me to publish my aggregate results to the public log with no account and no sign-in. Off by default; a ghost row cannot be deleted later.</label>
     <details><summary>Advanced</summary>
     <div class="row">
       <label>Shuffle reps <input id="reps" type="number" value="200" min="20" max="2000"></label>
@@ -42,8 +43,9 @@
   </section>
 
   <section class="card" id="pub" hidden>
-    <h2>3. Optional anonymous publication</h2>
-    <p>Publishes only the aggregate allow-list below (no files, hashes, per-seed or per-game rows) via anonymous sign-in. Others can view the aggregates read-only; only you can delete your own rows.</p>
+    <h2>3. Optional publication</h2>
+    <p>Publishes only the aggregate allow-list below (no files, hashes, per-seed or per-game rows) . Ghost-mode rows are fully anonymous and permanent; rows published while signed in can be deleted by you later. Others can only view.</p>
+    <p id="pubmode" class="hint"></p>
     <pre id="payload"></pre>
     <button id="publish" class="secondary">Publish these aggregates</button>
     <span id="pubstatus" class="status"></span>
@@ -57,12 +59,11 @@
 
   <section class="card" id="acct" hidden>
     <h2>Your published results <span class="hint">(optional account)</span></h2>
-    <p class="hint">Publishing is anonymous: the public log never shows who published a row. Add an email only if you want to delete your results from any device; the email is held by the sign-in service, never in the public table.</p>
+    <p class="hint">Optional. Ghost mode needs no account. If you sign in with an email you can also publish rows you can delete later from any device; the email is held by the sign-in service, never in the public table.</p>
     <p id="whoami"></p>
     <div class="row">
       <input id="email" type="email" placeholder="you@example.com" autocomplete="email">
-      <button id="link" class="secondary">Link results to this email</button>
-      <button id="signin" class="secondary">Sign in (existing)</button>
+      <button id="signin" class="secondary">Email me a sign-in link</button>
       <button id="signout" class="secondary" hidden>Sign out</button>
     </div>
     <span id="acctstatus" class="status"></span>

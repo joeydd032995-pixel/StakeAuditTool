@@ -309,19 +309,18 @@ network calls.
 To enable optional anonymous publication, fill `public/config.js` with the Supabase
 project URL and anon (publishable) key after applying `supabase/migrations/001_public_audit_metrics.sql`.
 
-### Data access model (v1.2.0 web app)
+### Data access model (v1.3 web app)
 
-`supabase/migrations/002_owner_scoped.sql` makes the table owner-scoped: everyone can read the
-aggregate columns (the owner id column is hidden); only the anonymous session that inserted a row
-can delete it; nobody can update. The anonymous session
-is kept in the publishing browser's localStorage, so a row can be deleted from that browser only.
+Anonymous Sign-Ins are **not** used. Publishing is opt-in:
 
-### Optional accounts (delete from any device)
+- **Ghost mode** (checkbox when uploading): no account, no sign-in. The browser inserts the aggregate
+  row with the public key only (`supabase/migrations/005_ghost_mode.sql`); the row has no owner and
+  cannot be deleted by anyone through the site.
+- **Email sign-in** (optional): sign in with an emailed link and publish rows tied to your account;
+  list and delete them from any device. In Supabase set **Site URL**/**Redirect URLs** to the deployed
+  site and keep CAPTCHA protection off (the page sends no captcha token).
 
-Publishing is anonymous. A user can optionally link an email (Supabase upgrades their anonymous
-session in place, so the same user id keeps ownership) or sign in with an emailed link on another
-device, then list/delete their own rows. In Supabase → Authentication → URL Configuration set the
-**Site URL** to the deployed site and add it to **Redirect URLs**.
+Everyone can read the aggregate columns (the owner id is hidden); nobody can update.
 
 ### Personal-information removal (`--strip-personal`, always on in the web app)
 

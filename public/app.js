@@ -15,7 +15,10 @@ worker.onmessage = (e) => {
     $("bar").hidden = true; busy(false); setStatus("Done.");
     outputs = m; payload = JSON.parse(m.payload);
     $("report").textContent = m.txt; $("out").hidden = false;
-    if (ENABLED()) {
+    if (ENABLED() && ($("ghost").checked || load(SKEY, null))) {
+      $("pubmode").textContent = $("ghost").checked
+        ? "Ghost mode: published with no account; this row cannot be deleted later."
+        : "Signed in: this row will be tied to your account so you can delete it later.";
       $("payload").textContent = JSON.stringify(payload, null, 2); $("pub").hidden = false;
     }
     $("out").scrollIntoView({ behavior: "smooth" });
@@ -31,7 +34,7 @@ const read = async (f) => ({ name: f.name, buffer: await f.arrayBuffer() });
 $("run").onclick = async () => {
   const input = $("files"), fs = [...input.files];
   if (!fs.length) return setStatus("Choose your archive files first.");
-  busy(true); $("out").hidden = true; $("pub").hidden = true; setStatus("Reading files…");
+  busy(true); $("out").hidden = true; $("pub").hidden = true; $("publish").disabled = false; $("pubstatus").textContent = ""; setStatus("Reading files…");
   const files = await Promise.all(fs.map(read));
   input.value = "";   // do not keep references to the selected files
   setStatus("Removing personal information and running audit…");
@@ -48,7 +51,7 @@ $("dl-txt").onclick = () => dl("report.txt", outputs.txt, "text/plain");
 $("dl-json").onclick = () => dl("report.json", outputs.json, "application/json");
 $("dl-csv").onclick = () => dl("seed_groups.csv", outputs.csv, "text/csv");
 
-// ---- Optional anonymous publication (owner-scoped) ----
+// ---- Optional publication: ghost mode (no account) or signed-in (deletable) ----
 const CFG = () => window.STAKE_AUDIT_CONFIG || {};
 const ENABLED = () => !!(CFG().SUPABASE_URL && CFG().SUPABASE_ANON_KEY);
 const base = () => CFG().SUPABASE_URL.replace(/\/$/, "");
@@ -65,24 +68,18 @@ function storeSession(j) {
     expires_at: j.expires_at || now + (j.expires_in || 3600) });
 }
 
-// create=false: only return an existing session's token (never creates an anonymous user).
-async function getToken(create = true) {
+// Returns the signed-in user's token, or null (never creates anonymous users).
+async function getToken() {
   const key = CFG().SUPABASE_ANON_KEY, now = Date.now() / 1000;
   const s = load(SKEY, null);
-  if (s && s.expires_at - 60 > now) return s.access_token;
-  const hdr = { apikey: key, "Content-Type": "application/json" };
-  let res = null;
-  if (s && s.refresh_token) {
-    res = await fetch(base() + "/auth/v1/token?grant_type=refresh_token", { method: "POST", headers: hdr,
-      body: JSON.stringify({ refresh_token: s.refresh_token }) });
-  }
-  if (res && res.ok) { const j = await res.json(); if (j.access_token) { storeSession(j); return j.access_token; } }
-  if (!create) return null;
-  res = await fetch(base() + "/auth/v1/signup", { method: "POST", headers: hdr, body: JSON.stringify({ data: {} }) });
-  const j = await res.json();
-  if (!j.access_token) throw new Error("anonymous sign-in failed (is Anonymous Sign-Ins enabled?)");
-  storeSession(j);
-  return j.access_token;
+  if (!s) return null;
+  if (s.expires_at - 60 > now) return s.access_token;
+  if (!s.refresh_token) return null;
+  const res = await fetch(base() + "/auth/v1/token?grant_type=refresh_token", { method: "POST",
+    headers: { apikey: key, "Content-Type": "application/json" }, body: JSON.stringify({ refresh_token: s.refresh_token }) });
+  if (res.ok) { const j = await res.json(); if (j.access_token) { storeSession(j); return j.access_token; } }
+  localStorage.removeItem(SKEY);
+  return null;
 }
 
 // Magic-link / email-change redirects return tokens in the URL hash.
@@ -120,16 +117,14 @@ async function renderAccount(msg) {
   if (!ENABLED()) return;
   $("acct").hidden = false;
   if (msg) $("acctstatus").textContent = msg;
-  const tok = await getToken(false).catch(() => null);
+  const tok = await getToken().catch(() => null);
   if (!tok) {
-    $("whoami").textContent = "Not signed in. Publishing a result creates an anonymous session in this browser.";
-    $("signout").hidden = true; $("link").disabled = true; $("mine").hidden = true; return;
+    $("whoami").textContent = "Not signed in. (Ghost mode needs no sign-in.)";
+    $("signout").hidden = true; $("mine").hidden = true; return;
   }
   const c = jwt(tok);
-  const anon = c.is_anonymous === true || !c.email;
-  $("whoami").textContent = anon ? "Anonymous session (results can only be deleted from this browser)."
-                                : "Signed in as " + c.email + ".";
-  $("signout").hidden = false; $("link").disabled = !anon;
+  $("whoami").textContent = "Signed in as " + (c.email || "your account") + ".";
+  $("signout").hidden = false;
   try {
     const r = await fetch(base() + "/rest/v1/rpc/my_audit_metrics", { method: "POST",
       headers: { apikey: CFG().SUPABASE_ANON_KEY, Authorization: "Bearer " + tok, "Content-Type": "application/json" }, body: "{}" });
@@ -144,23 +139,12 @@ async function renderAccount(msg) {
 const renderMine = renderAccount;
 
 const emailVal = () => $("email").value.trim();
-$("link").onclick = async () => {   // upgrade this browser's anonymous user: same user id, rows stay owned
-  if (!emailVal()) return ($("acctstatus").textContent = "Enter an email first.");
-  try {
-    const tok = await getToken(false); if (!tok) throw new Error("publish a result first (no anonymous session yet)");
-    const r = await fetch(base() + "/auth/v1/user?redirect_to=" + encodeURIComponent(origin()), { method: "PUT",
-      headers: { apikey: CFG().SUPABASE_ANON_KEY, Authorization: "Bearer " + tok, "Content-Type": "application/json" },
-      body: JSON.stringify({ email: emailVal() }) });
-    if (!r.ok) throw new Error((await r.json()).msg || r.status);
-    $("acctstatus").textContent = "Check your email and click the confirmation link to finish linking.";
-  } catch (e) { $("acctstatus").textContent = "Failed: " + e.message + " (if this email already has an account, use Sign in)"; }
-};
-$("signin").onclick = async () => {  // existing account on a new device: emailed sign-in link
+$("signin").onclick = async () => {  // emailed sign-in link (creates the account on first use)
   if (!emailVal()) return ($("acctstatus").textContent = "Enter an email first.");
   try {
     const r = await fetch(base() + "/auth/v1/otp?redirect_to=" + encodeURIComponent(origin()), { method: "POST",
       headers: { apikey: CFG().SUPABASE_ANON_KEY, "Content-Type": "application/json" },
-      body: JSON.stringify({ email: emailVal(), create_user: false }) });
+      body: JSON.stringify({ email: emailVal(), create_user: true }) });
     if (!r.ok) throw new Error((await r.json()).msg || r.status);
     $("acctstatus").textContent = "Check your email for the sign-in link.";
   } catch (e) { $("acctstatus").textContent = "Failed: " + e.message; }
@@ -172,7 +156,7 @@ $("minerows").onclick = async (e) => {
   if (!id) return;
   e.target.disabled = true;
   try {
-    const tok = await getToken(false);
+    const tok = await getToken();
     if (!tok) throw new Error("no session in this browser; sign in first");
     const r = await fetch(base() + "/rest/v1/public_audit_metrics?id=eq." + encodeURIComponent(id), { method: "DELETE",
       headers: { apikey: CFG().SUPABASE_ANON_KEY, Authorization: "Bearer " + tok, Prefer: "return=representation" } });
@@ -186,14 +170,17 @@ $("minerows").onclick = async (e) => {
 $("publish").onclick = async () => {
   $("pubstatus").textContent = "Publishing…";
   try {
-    const tok = await getToken();
-    const r = await fetch(base() + "/rest/v1/public_audit_metrics?select=id,published_at", { method: "POST",
-      headers: { apikey: CFG().SUPABASE_ANON_KEY, Authorization: "Bearer " + tok,
-        "Content-Type": "application/json", Prefer: "return=representation" },
-      body: JSON.stringify(payload) });
+    const ghost = $("ghost").checked;
+    const tok = ghost ? null : await getToken();
+    if (!ghost && !tok) throw new Error("turn on Ghost mode or sign in with your email first");
+    const headers = { apikey: CFG().SUPABASE_ANON_KEY, "Content-Type": "application/json" };
+    if (tok) headers.Authorization = "Bearer " + tok;   // ghost: anon key only, no user id
+    // return=minimal: ghost rows have no owner and cannot be read back or deleted by the publisher
+    const r = await fetch(base() + "/rest/v1/public_audit_metrics", { method: "POST",
+      headers: { ...headers, Prefer: "return=minimal" }, body: JSON.stringify(payload) });
     if (!r.ok) throw new Error(r.status + " " + (await r.text()).slice(0, 200));
-    const [row] = await r.json();
-    $("pubstatus").textContent = "Published (row #" + row.id + "). You can delete it below.";
+    $("pubstatus").textContent = ghost ? "Published in ghost mode." : "Published. You can delete it below.";
+    $("publish").disabled = true;
     loadPublic();
   } catch (err) { $("pubstatus").textContent = "Failed: " + err.message; }
 };
