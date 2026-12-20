@@ -373,3 +373,11 @@ The local report is generated before publication is attempted. If publication
 fails, the CLI exits with code 2 and leaves the local `report.json`,
 `report.txt`, and `seed_groups.csv` intact. Runs without `--publish` make no
 network calls.
+
+
+## Web app (Vercel)
+
+`public/` is a static site that runs this pipeline in the browser via Pyodide
+(files never leave the machine). `vercel.json` serves `public/` with no build step.
+To enable optional anonymous publication, fill `public/config.js` with the Supabase
+project URL and anon (publishable) key after applying `supabase/migrations/001_public_audit_metrics.sql`.
