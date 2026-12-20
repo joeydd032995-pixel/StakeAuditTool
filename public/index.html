@@ -3,37 +3,35 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Stake.us Seed-Distribution Audit</title>
+<title>Seed-Distribution Audit</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <main>
-  <h1>Stake.us Seed-Distribution Audit</h1>
-  <p class="lead">Drop in your archive and get a structured report of your uploaded data vs fair dealing.
-  The whole pipeline (v1.2.0) runs <strong>in your browser</strong> — your files are never uploaded.</p>
+  <h1>Seed-Distribution Audit</h1>
+  <p class="lead">Upload your bet archive files and get a plain-language report comparing your data with fair dealing.
+  Everything is analysed <strong>in your browser</strong>: personal information is stripped automatically before analysis,
+  and your files are never stored or sent anywhere. Only if you choose to, you can publish anonymous summary numbers to the public log.</p>
+  <p class="hint">Independent tool for Stake.us-format archives. Not affiliated with Stake.us.</p>
 
   <section class="card">
-    <h2>1. Inputs</h2>
-    <label>Archive JSON files (daily files from stake.us/my-bets/archive) or a pre-parsed CSV
-      <input id="archive" type="file" multiple accept=".json,.csv"></label>
-    <label>Revealed seeds JSON <span class="hint">(optional; <code>{serverSeedHash: serverSeed}</code> — enables verification &amp; fresh-seed test)</span>
-      <input id="seeds" type="file" accept=".json"></label>
-    <label>Transaction CSVs <span class="hint">(optional)</span>
-      <input id="tx" type="file" multiple accept=".csv"></label>
+    <h2>1. Upload</h2>
+    <label>Your archive files <span class="hint">(daily JSON files from your bet archive, or a pre-parsed CSV; select them all at once)</span>
+      <input id="files" type="file" multiple accept=".json,.csv"></label>
+    <p class="hint">Revealed server seeds are picked up automatically when they are present in your files, and used only to verify results in memory. Names, emails, IDs and other unneeded fields are removed on load, and original file names are discarded.</p>
+    <details><summary>Advanced</summary>
     <div class="row">
       <label>Shuffle reps <input id="reps" type="number" value="200" min="20" max="2000"></label>
       <label>Fresh-seed batches <input id="batches" type="number" value="100" min="10" max="1000"></label>
       <label>Fresh-seed test
-        <select id="fresh"><option value="auto">auto (on if seeds supplied)</option><option value="off">off (faster)</option><option value="on">force on</option></select></label>
-    </div>
+        <select id="fresh"><option value="auto">auto (on if seeds found)</option><option value="off">off (faster)</option><option value="on">force on</option></select></label>
+    </div></details>
     <div class="row">
       <button id="run" disabled>Run audit</button>
-      <button id="demo" class="secondary" disabled>Demo: fair synthetic data</button>
-      <button id="demo-cold" class="secondary" disabled>Demo: planted-cold synthetic data</button>
       <span id="status" class="status">Starting…</span>
     </div>
     <progress id="bar" max="100" value="0" hidden></progress>
-    <p class="hint">Large archives can take several minutes in the browser; the tab must stay open. Use fewer batches or turn the fresh-seed test off for a quick pass.</p>
+    <p class="hint">Large archives can take several minutes; keep the tab open.</p>
   </section>
 
   <section class="card" id="out" hidden>
@@ -48,7 +46,7 @@
 
   <section class="card" id="pub" hidden>
     <h2>3. Optional anonymous publication</h2>
-    <p>Publishes only the aggregate allow-list below (no files, seeds, hashes, per-seed or per-game rows) via anonymous sign-in. Only real audits can be published — never the synthetic demos. Others can view the aggregates read-only; only you can delete your own rows (from this browser).</p>
+    <p>Publishes only the aggregate allow-list below (no files, seeds, hashes, per-seed or per-game rows) via anonymous sign-in. Others can view the aggregates read-only; only you can delete your own rows.</p>
     <pre id="payload"></pre>
     <button id="publish" class="secondary">Publish these aggregates</button>
     <span id="pubstatus" class="status"></span>

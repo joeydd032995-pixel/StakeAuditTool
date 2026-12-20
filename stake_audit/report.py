@@ -100,12 +100,6 @@ def render_text(report):
         add(f"  {row['game']}: {row['bets']:,} bets, "
             f"{row['wager']:,.2f} SC wagered, RTP {row['rtp_pct']}%, "
             f"net {row['net']:+,.2f} SC")
-    if report.get("transactions"):
-        add("")
-        add("Transaction files supplied (generic sums; see report.json):")
-        for entry in report["transactions"]:
-            add(f"  {os.path.basename(entry['path'])}: "
-                f"{entry['rows']} rows")
     add("")
     add("3. Cryptographic Verification")
     add("-" * 72)
@@ -400,4 +394,15 @@ def render_text(report):
         f"{meta['rng_seeds']['fresh']}")
     add("Input file hashes and all figures: report.json. "
         "Per-group table: seed_groups.csv.")
+    priv = report.get("privacy")
+    if priv:
+        removed = priv.get("fields_removed") or {}
+        add("")
+        add("Personal-information removal: "
+            f"{priv['records']:,} records in {priv['files_received']} "
+            "file(s) were reduced to the fields the audit needs before "
+            "analysis; original file names were discarded. Fields "
+            "removed: " + (", ".join(f"{k} ({v:,})"
+                                     for k, v in removed.items())
+                           or "none present") + ".")
     return "\n".join(lines) + "\n"

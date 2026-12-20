@@ -82,12 +82,6 @@ current seed stays unrevealed — never rotate a seed just to reveal it
 for an audit, that changes the thing being measured). Enables
 verification and, by default, the fresh-seed counterfactual.
 
-### Transactions (optional, `--transactions`, repeatable)
-
-Deposit/redemption/bonus CSVs as exported by the site. Summarized
-generically (row counts, numeric sums grouped by type/status/currency
-when present) in `report.json`; no interpretation imposed.
-
 ### Currency and data rules
 
 `currency` values are `sweeps` (SC) and `gold` (GC). They are **never
@@ -103,7 +97,7 @@ chronological.
    id, schema/data-quality report (missing fields, nonce interior
    gaps and duplicates per seed pair, distinct seeds).
 2. **Archive totals** — games, SC bets/wager/payout/RTP/net, per-game
-   table, GC summary, transaction summary if supplied.
+   table, GC summary.
 3. **Seed-group table** — per server-seed-hash group (8-char prefix in
    reports): bets/wager/payout/RTP, gated subset (≥20 bets + ≥20 SC).
 4. **Stratified shuffle null** (default 200 reps) — permute payout
@@ -287,7 +281,8 @@ reports or source files.
 ```
 stake_audit/
   __main__.py / cli.py   entry point and orchestration
-  ingest.py              archive JSON + CSV + transactions loading
+  sanitize.py            strips personal fields/file names, detects revealed seeds
+  ingest.py              archive JSON + CSV loading
   model.py               bet record, config/stratum derivation
   stats.py               totals, groups, stratified null, temporal, T15-T17
   catalog_tests.py       T31 nonce, T32 pairing, T34 seed uniformity
@@ -356,7 +351,7 @@ distribution statistics, verification counts, and selected catalog-test
 summaries.
 
 It never uploads source JSON, revealed seeds, client seeds, full or partial
-server-seed hashes, per-seed rows, per-game rows, transaction exports, account
+server-seed hashes, per-seed rows, per-game rows, account
 names, email addresses, usernames, input file names, local paths, or input
 file hashes. The publisher does not inspect or transmit those fields.
 
@@ -395,3 +390,11 @@ Publishing is anonymous. A user can optionally link an email (Supabase upgrades 
 session in place, so the same user id keeps ownership) or sign in with an emailed link on another
 device, then list/delete their own rows. In Supabase → Authentication → URL Configuration set the
 **Site URL** to the deployed site and add it to **Redirect URLs**.
+
+### Personal-information removal (`--strip-personal`, always on in the web app)
+
+`stake_audit/sanitize.py` reduces uploaded files to the fields the audit needs before analysis and
+discards original file names; reports only list removed field *names* and counts. It also classifies
+files automatically and picks up revealed seeds (a `{hash: seed}` file, or a `serverSeed` field on
+records), accepting a seed only if `sha256(seed)` matches its hash. Test: `python tests/test_sanitize.py`.
+The web app's Python copy is bundled at build time by `scripts/build.js` (no demo generator shipped).

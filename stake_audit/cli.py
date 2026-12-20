@@ -2,7 +2,6 @@
 
     python -m stake_audit --input DIR_OR_CSV [--input ...] --out DIR
         [--seeds revealed_seeds.json]
-        [--transactions deposits.csv --transactions redemptions.csv]
         [--reps 200] [--batches 100]
         [--rng-seed 20261205] [--fresh-rng-seed 20261219]
         [--fresh-seed | --no-fresh-seed]
@@ -17,7 +16,9 @@ from __future__ import annotations
 import argparse
 import datetime
 import json
+import os
 import sys
+import tempfile
 
 from . import __version__
 from .catalog_tests import nonce_completeness, seed_pairing, seed_uniformity
@@ -26,18 +27,31 @@ from .catalog_tests2 import (account_total_vs_stated_edge, gc_slice,
                              seed_end_truncation, stake_weighting,
                              stop_cold_decile, stopping_rules)
 from .fresh import fresh_seed_counterfactual
-from .ingest import load_inputs, load_revealed_seeds, load_transactions
+from .ingest import load_inputs, load_revealed_seeds
 from .report import write_outputs
+from .sanitize import prepare
 from .stats import seed_groups, stratified_null, totals
 from .verify import verify
 
 
 def run_pipeline(input_paths, out_dir, seeds_path=None,
-                 transaction_paths=None, reps=200, batches=100,
+                 reps=200, batches=100,
                  rng_seed=20261205, fresh_rng_seed=20261219,
-                 fresh_mode="auto", progress=None):
-    bets, ingest = load_inputs(input_paths)
-    revealed = load_revealed_seeds(seeds_path) if seeds_path else None
+                 fresh_mode="auto", progress=None, strip_personal=False):
+    privacy = None
+    with tempfile.TemporaryDirectory() as tmp:
+        if strip_personal:
+            extra = [seeds_path] if seeds_path else []
+            prep = prepare(list(input_paths) + extra, tmp)
+            bets, ingest = load_inputs(prep["inputs"])
+            revealed = dict(prep["seeds"]) or None
+            privacy = prep["privacy"]
+            for entry in ingest["input_files"]:
+                entry["path"] = os.path.basename(entry["path"])
+        else:
+            bets, ingest = load_inputs(input_paths)
+            revealed = (load_revealed_seeds(seeds_path)
+                        if seeds_path else None)
 
     report = {
         "metadata": {
@@ -49,9 +63,9 @@ def run_pipeline(input_paths, out_dir, seeds_path=None,
             "input_files": ingest["input_files"],
         },
         "ingest": {k: v for k, v in ingest.items() if k != "input_files"},
+        "privacy": privacy,
         "totals": totals(bets),
         "seed_groups": seed_groups(bets),
-        "transactions": load_transactions(transaction_paths),
     }
     report["stratified_null"] = stratified_null(
         bets, reps=reps, rng_seed=rng_seed)
@@ -136,11 +150,12 @@ def main(argv=None):
     parser.add_argument("--seeds", metavar="PATH",
                         help="revealed-seeds JSON "
                              "{serverSeedHash: serverSeed}")
+    parser.add_argument("--strip-personal", action="store_true",
+                        help="remove personal/unneeded fields and original "
+                             "file names from inputs before analysis; "
+                             "auto-detect revealed seeds in the inputs")
     parser.add_argument("--publish", action="store_true",
                         help="publish anonymous aggregate metrics to Supabase")
-    parser.add_argument("--transactions", action="append", default=[],
-                        metavar="PATH",
-                        help="optional transaction CSV; repeatable")
     parser.add_argument("--reps", type=int, default=200,
                         help="stratified shuffle reps (default 200)")
     parser.add_argument("--batches", type=int, default=100,
@@ -165,10 +180,10 @@ def main(argv=None):
 
     report, paths = run_pipeline(
         args.input, args.out, seeds_path=args.seeds,
-        transaction_paths=args.transactions, reps=args.reps,
+        reps=args.reps,
         batches=args.batches, rng_seed=args.rng_seed,
         fresh_rng_seed=args.fresh_rng_seed, fresh_mode=args.fresh_mode,
-        progress=progress)
+        progress=progress, strip_personal=args.strip_personal)
 
     if args.publish:
         from .publish import publish_report

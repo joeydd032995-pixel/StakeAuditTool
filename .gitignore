@@ -3,3 +3,5 @@ __pycache__/
 .vercel
 .env
 .pair-programming-session.md
+public/py/
+public/manifest.json

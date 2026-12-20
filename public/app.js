@@ -1,9 +1,9 @@
 const $ = (id) => document.getElementById(id);
 const worker = new Worker("worker.js");
-let outputs = null, payload = null, isDemo = false;
+let outputs = null, payload = null;
 
 function setStatus(t) { $("status").textContent = t; }
-function busy(b) { $("run").disabled = b; $("demo").disabled = b; $("demo-cold").disabled = b; }
+function busy(b) { $("run").disabled = b; }
 
 worker.onmessage = (e) => {
   const m = e.data;
@@ -16,7 +16,7 @@ worker.onmessage = (e) => {
     $("bar").hidden = true; busy(false); setStatus("Done.");
     outputs = m; payload = JSON.parse(m.payload);
     $("report").textContent = m.txt; $("out").hidden = false;
-    if (ENABLED() && !isDemo) {
+    if (ENABLED()) {
       $("payload").textContent = JSON.stringify(payload, null, 2); $("pub").hidden = false;
     }
     $("out").scrollIntoView({ behavior: "smooth" });
@@ -29,32 +29,17 @@ busy(true);
 
 const read = async (f) => ({ name: f.name, buffer: await f.arrayBuffer() });
 
-async function start(files, seeds, tx) {
-  isDemo = false; busy(true); $("out").hidden = true; $("pub").hidden = true; setStatus("Running audit…");
-  const bufs = [...files.map((f) => f.buffer), ...(seeds ? [seeds] : []), ...tx.map((f) => f.buffer)];
-  worker.postMessage({
-    type: "run", files, seeds, tx,
-    reps: +$("reps").value || 200, batches: +$("batches").value || 100, fresh: $("fresh").value,
-  }, bufs);
-}
-
 $("run").onclick = async () => {
-  const fs = [...$("archive").files];
-  if (!fs.length) return setStatus("Choose archive files first.");
+  const input = $("files"), fs = [...input.files];
+  if (!fs.length) return setStatus("Choose your archive files first.");
+  busy(true); $("out").hidden = true; $("pub").hidden = true; setStatus("Reading files…");
   const files = await Promise.all(fs.map(read));
-  const sf = $("seeds").files[0];
-  const seeds = sf ? (await read(sf)).buffer : null;
-  const tx = await Promise.all([...$("tx").files].map(read));
-  start(files, seeds, tx);
+  input.value = "";   // do not keep references to the selected files
+  setStatus("Removing personal information and running audit…");
+  worker.postMessage({ type: "run", files,
+    reps: +$("reps").value || 200, batches: +$("batches").value || 100, fresh: $("fresh").value },
+    files.map((f) => f.buffer));
 };
-
-const demo = (mode) => () => {
-  isDemo = true; busy(true); $("out").hidden = true; $("pub").hidden = true; setStatus("Generating synthetic " + mode + " data…");
-  worker.postMessage({ type: "run", demo: mode, reps: +$("reps").value || 200,
-    batches: mode === "cold" ? 50 : (+$("batches").value || 100), fresh: "auto" });
-};
-$("demo").onclick = demo("fair");
-$("demo-cold").onclick = demo("cold");
 
 function dl(name, text, type) {
   const a = document.createElement("a");
@@ -200,7 +185,6 @@ $("minerows").onclick = async (e) => {
 };
 
 $("publish").onclick = async () => {
-  if (isDemo) { $("pubstatus").textContent = "Synthetic demo data is never published."; return; }
   $("pubstatus").textContent = "Publishing…";
   try {
     const tok = await getToken();

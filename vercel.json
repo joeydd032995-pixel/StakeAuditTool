@@ -18,6 +18,6 @@
     }
   ],
   "framework": null,
-  "buildCommand": null,
+  "buildCommand": "node scripts/build.js",
   "installCommand": null
 }
