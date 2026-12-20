@@ -1,3 +1,6 @@
 // Optional anonymous aggregate publication. Public client credentials only
-// (Supabase project URL + anon/publishable key). Leave empty to disable.
-window.STAKE_AUDIT_CONFIG = { SUPABASE_URL: "", SUPABASE_ANON_KEY: "" };
+// (Supabase project URL + publishable key). Leave empty to disable.
+window.STAKE_AUDIT_CONFIG = {
+  SUPABASE_URL: "https://pwfumtrgwjvjctnxpdfc.supabase.co",
+  SUPABASE_ANON_KEY: "sb_publishable_lypMfyZ7q0nbJi3UIlno1A_pDPL0opq"
+};
