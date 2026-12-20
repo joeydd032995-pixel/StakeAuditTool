@@ -8,7 +8,7 @@ seed assignment would produce. It contains no player's data or
 results — every figure in a report comes from the archive supplied
 to that run.
 
-**Version 1.1.0.** Python 3.10+, one dependency: `numpy`.
+**Version 1.3.0.** Python 3.10+, one dependency: `numpy`.
 No network calls. Nothing leaves the machine.
 
 ## Quick start
@@ -17,10 +17,9 @@ No network calls. Nothing leaves the machine.
 pip install -r requirements.txt
 
 # Primary input: directory of daily archive JSON files as downloaded
-# from stake.us/my-bets/archive, plus revealed seeds if available
+# from stake.us/my-bets/archive (no server seeds needed)
 python -m stake_audit \
     --input path/to/archive-json-dir \
-    --seeds path/to/revealed_seeds.json \
     --out path/to/output-dir
 
 # Or a pre-parsed CSV (see input spec below)
@@ -71,23 +70,14 @@ Optional columns: `id`, `cfg`, `state_json`.
   null slightly less sharp).
 - `state_json` — JSON object: the bare per-game state
   (`{"target": 50.5, "condition": "above", ...}`) or wrapped
-  (`{"stateDice": {...}}`). Required for cryptographic verification
-  and the fresh-seed counterfactual.
-
-### Revealed seeds (optional, `--seeds`)
-
-JSON object mapping `serverSeedHash -> serverSeed` for seeds the
-player has revealed (Stake reveals a seed only after rotation; the
-current seed stays unrevealed — never rotate a seed just to reveal it
-for an audit, that changes the thing being measured). Enables
-verification and, by default, the fresh-seed counterfactual.
+  (`{"stateDice": {...}}`).
 
 ### Currency and data rules
 
 `currency` values are `sweeps` (SC) and `gold` (GC). They are **never
 mixed**: seed-distribution analysis is SC-only, GC is summarized
-separately. Bets with no server seed form the no-seed group (included
-in whole-archive counts, excluded from fresh-seed counts).
+separately. Bets with no server-seed hash form the no-seed group (included
+in whole-archive counts).
 Zero-amount bets are handled; row order is never assumed
 chronological.
 
@@ -115,7 +105,7 @@ chronological.
    reps, gated variant too) and **T17** Fisher combined per-game
    p-values (limbo+dice+Moles and all games; shared-seeds
    non-independence caveat printed in the report).
-5b. **Elimination and confound tests T18/T20/T22/T23/T26/T31/T32/T33/T34/T35/T48** —
+5b. **Elimination and confound tests T18/T20/T22/T23/T26/T31/T32/T33/T35/T48** —
    ordering tests (runs, Mann-Kendall, changepoint); stopping-rule
    simulations and stop-cold decile signature; stake-weighting and
    hour/day-of-week confound checks; GC-currency slice; account
@@ -125,94 +115,58 @@ chronological.
    (interior missing nonces, max gap, coverage, all-win/all-loss
    sensitivity on the below-100% count); client/server seed pairing
    structure (counts, 1:1 check, mid-server-seed client changes);
-   seed-value uniformity when revealed seeds are supplied (bit
-   balance z, per-bit-position test with Bonferroni bound, byte
-   distribution — tests generator uniformity, not selection).
-6. **Cryptographic verification** (revealed seeds supplied) — SHA-256
-   commitments plus exact payout replay under HMAC-SHA256
-   constructions: dice documented float; limbo two-era
-   (`(int3+1)/2^24` through 2026-11-23, `(int4+1)/2^32` from
-   2026-12-08); mines, Moles, plinko, keno, Dragon Tower, Chicken,
-   Pump (hard), Flip, Rock Paper Scissors, roulette, Snakes,
-   blackjack and Drill via validated mappings; Tome of Life and
-   slots are outcome-verified (reel stops reproduce exactly; payout
-   table not validated, recorded payout kept in the counterfactual).
-   Games without a validated mapping (hilo, Bars, Tarot, third-party
-   titles) are reported by count only. Mismatches are listed (hash prefix, nonce).
-7. **Fresh-seed counterfactual** (default on when revealed seeds are
-   supplied; `--fresh-seed` / `--no-fresh-seed` to force) — same
-   client seeds, nonces, configs, wagers and recorded decisions;
-   fresh random 256-bit server seed per group per batch (default 100
-   batches). Observed vs fresh-null counts/z, mean simulated payout,
-   gap SC/batch, implied net under random assignment with batch
-   SD/range. Primary estimate keeps recorded blackjack payouts
-   (blind action replay is not the same strategy); simulated-blackjack
-   sensitivity reported alongside. **Validation gate:** real-seed
-   replay must reproduce recorded payouts exactly before any fresh
-   batch runs, otherwise the stage aborts loudly.
-8. **Report** — `report.json` + `report.txt` + `seed_groups.csv`.
+6. **Report** — `report.json` + `report.txt` + `seed_groups.csv`.
 
-Useful flags: `--reps`, `--batches`, `--rng-seed` (shuffle, default
-20261205), `--fresh-rng-seed` (default 20261219). Fresh seeds are
-derived deterministically from the RNG seed, so runs reproduce
-exactly.
+Useful flags: `--reps`, `--rng-seed` (shuffle, default 20261205),
+`--strip-personal`. Runs reproduce exactly.
 
-Runtime: a several-hundred-thousand-record archive takes a few
-minutes end to end
-(fresh-seed replay dominates; use `--no-fresh-seed` or fewer
-`--batches` for a quick pass).
+Runtime: a several-hundred-thousand-record archive takes about a minute.
 
 ## Test coverage
 
-The pipeline runs **24 tests plus 4 additional analyses**:
+The pipeline runs the following tests (no server seeds required):
 
-- **Cryptographic verification** — T1 commitments, T2 dice+limbo
-  replay, T3 other-games replay.
 - **Seed distribution** — T6 stratified headline, T7 band shape,
   T8 per-game z, T9 split-half, T10 decile cliff, T11 clock-time
   split, T15 cumulative crossings, T16 goodness-of-fit,
   T17 Fisher combined.
-- **Fresh-seed counterfactual** — T19.
 - **Elimination and confounds** — T18 ordering, T20 stopping rules,
   T22 stop-cold decile signature, T23 stake weighting, T26 hour /
   day-of-week, T31 nonce completeness, T32 client/server pairing,
-  T33 GC slice, T34 seed-value uniformity, T35 account total vs
-  stated edge, T48 seed-end truncation.
+  T33 GC slice, T35 account total vs stated edge, T48 seed-end
+  truncation.
+
+(T1, T2, T3, T19 and T34 were removed: they needed revealed server seeds.)
 
 Game-mix (T28) is answered by design: the stratified null permutes
 within exact game+config strata, so config mix cannot manufacture
 the headline count.
 
-The 4 additional analyses: threshold z-scan 100% → 85%, the
-gated-group variant, the fresh-seed money gap / implied net under
-random assignment, and the simulated-blackjack sensitivity.
+Additional analyses: threshold z-scan 100% → 85% and the gated-group variant.
 
 | Tests | Where |
 |---|---|
-| T1, T2, T3, T6–T11, T19 | core battery: totals, seed groups, stratified null, per-game, temporal, verification, fresh-seed stages |
+| T6–T11 | core battery: totals, seed groups, stratified null, per-game, temporal stages |
 | T15 cumulative crossings | stage 5, `stratified_null.cumulative_crossings_T15` |
 | T16 goodness-of-fit | stage 5, `stratified_null.goodness_of_fit_T16` |
 | T17 Fisher combined | stage 5, `stratified_null.fisher_combined_T17` |
 | T18 ordering, T20 stopping rules, T22 stop-cold decile, T23 stake weighting, T26 hour/DOW, T33 GC slice, T35 account vs stated edge, T48 seed-end truncation | stage 5b, `catalog_tests.*` |
 | T31 nonce completeness | stage 5b, `catalog_tests.T31_nonce_completeness` |
 | T32 seed pairing | stage 5b, `catalog_tests.T32_seed_pairing` |
-| T34 seed uniformity | stage 5b, `catalog_tests.T34_seed_uniformity` |
-| + threshold scan, gated variant, fresh money gap, blackjack sensitivity | stages 4 and 7 |
+| + threshold scan, gated variant | stage 4 |
 
 ## What the tests mean
 
 - **Group-count tests are the headline.** If server seeds were dealt
   uniformly at random, the number of seed groups returning below
-  100% RTP has a known distribution under both nulls (shuffle and
-  fresh-seed). A large positive z means far more cold groups than
+  100% RTP has a known distribution under the shuffle null. A large positive z means far more cold groups than
   random dealing produces.
 - **Count ≠ money.** The overall net can sit inside ordinary variance
   while the group distribution is decisively anomalous, especially at
   small bet sizes. Report both; neither substitutes for the other.
-- **Verification is narrow.** Exact replay proves outcomes were not
-  altered after commitment. It says nothing about how seeds were
-  selected or assigned — that selection is unobserved by every test
-  here. The statistics are the case; no test catches a mechanism.
+- **Selection is unobserved.** The tests work from archive data only
+  and cannot show how seeds were selected or assigned. The statistics
+  are the case; no test catches a mechanism.
 - **Thresholds and gates are fixed by the method** (100/98/97.75%,
   ≥20 bets + ≥20 SC), not chosen from the data. A single +2σ among
   many tests is weak (about 1-in-44, before multiple comparisons);
@@ -226,45 +180,25 @@ random assignment, and the simulated-blackjack sensitivity.
 
 ## Self-test (synthetic fixtures only)
 
-Verifiability does not depend on any real player's archive. Two
-bundled synthetic fixtures bracket the behaviour:
+Two bundled synthetic archives bracket the behaviour:
 
 - **Fair fixture** (`fixtures/synthetic_archive`, 11,200 bets,
-  16 groups): outcomes produced by the verified mappings from
-  uniform random server seeds — fair by construction. A correct
-  run shows no anomaly (headline |z| small, verification clean).
-  The pipeline must not cry wolf.
+  16 groups): fair by construction. A correct run shows no anomaly
+  (headline |z| small). The pipeline must not cry wolf.
 - **Cold fixture** (`fixtures/synthetic_cold_archive`, 20,000 bets,
-  80 groups): same bet shapes, but seed assignment deliberately
-  filtered — for 68 of 80 groups, candidate seeds were simulated
-  against the group's fixed bet plan and the first landing in
-  88–99.5% group RTP was dealt (see `generate_cold` in
-  `stake_audit/synthetic.py`). Outcomes still come from the
-  verified mappings, so verification is clean; only the assignment
-  is biased. A correct run must detect it: headline count far
-  above the fair-dealing null on both the stratified shuffle and
-  the fresh-seed counterfactual.
+  80 groups): seed assignment deliberately filtered toward
+  88–99.5% group RTP. A correct run must detect it (headline count
+  far above the shuffle null).
 
 ```bash
 python tests/selftest.py           # fair + cold + determinism
-python tests/selftest.py --fair
-python tests/selftest.py --cold
+python tests/test_sanitize.py      # personal-info removal
+PYTHONPATH=. python tests/test_publish_payload.py
 ```
 
-`tests/expected_outputs.json` holds the synthetic expectations:
-observed counts exact, z-scores checked against wide-margin
-thresholds. The determinism leg runs the fair fixture twice and
-requires identical `report.json` except the run timestamp.
-
-Regenerate the fixtures (deterministic) with:
-
-```bash
-python -m stake_audit.synthetic /tmp/fair-fixture
-python -m stake_audit.synthetic /tmp/cold-fixture --mode cold
-```
-
-Each writes daily JSON files plus `revealed_seeds.json` into the
-output directory.
+`tests/expected_outputs.json` holds the expectations. The fixtures were
+generated by `stake_audit/synthetic.py` (kept in the repo, not shipped
+to the web app).
 
 ## Privacy
 
@@ -281,18 +215,16 @@ reports or source files.
 ```
 stake_audit/
   __main__.py / cli.py   entry point and orchestration
-  sanitize.py            strips personal fields/file names, detects revealed seeds
+  sanitize.py            strips personal fields and file names
   ingest.py              archive JSON + CSV loading
   model.py               bet record, config/stratum derivation
   stats.py               totals, groups, stratified null, temporal, T15-T17
-  catalog_tests.py       T31 nonce, T32 pairing, T34 seed uniformity
+  catalog_tests.py       T31 nonce, T32 pairing
   catalog_tests2.py      T18/T20/T22/T23/T26/T33/T35/T48
-  games.py               provably-fair mappings and payout replay
-  verify.py              commitment + replay verification
-  fresh.py               fresh-seed counterfactual
+  games.py               game mappings (used by the fixture generator only)
   report.py              report.json / .txt / seed_groups.csv writers
   synthetic.py           fair + cold fixture generators
-fixtures/                synthetic fair + cold archives + revealed seeds
+fixtures/                synthetic fair + cold archives
 tests/                   selftest.py + expected_outputs.json (synthetic only)
 ```
 
@@ -303,14 +235,14 @@ The audit remains **local-only by default**. The original invocation still works
 
 ```bash
 pip install -r requirements.txt
-python -m stake_audit --input path/to/archive-json-dir --seeds revealed_seeds.json --out output-dir
+python -m stake_audit --input path/to/archive-json-dir --out output-dir
 ```
 
 To publish the aggregate result after the local report has been written, add
 `--publish`:
 
 ```bash
-python -m stake_audit --input path/to/archive-json-dir --seeds revealed_seeds.json --out output-dir --publish
+python -m stake_audit --input path/to/archive-json-dir --out output-dir --publish
 ```
 
 ### Supabase anonymous login configuration
@@ -347,10 +279,10 @@ created.
 
 The publisher uses a strict allow-list of aggregate numeric metrics and a
 small number of status flags: record counts, SC/GC totals, aggregate seed-group
-distribution statistics, verification counts, and selected catalog-test
+distribution statistics, and selected catalog-test
 summaries.
 
-It never uploads source JSON, revealed seeds, client seeds, full or partial
+It never uploads source JSON, server seeds, client seeds, full or partial
 server-seed hashes, per-seed rows, per-game rows, account
 names, email addresses, usernames, input file names, local paths, or input
 file hashes. The publisher does not inspect or transmit those fields.
@@ -381,7 +313,7 @@ project URL and anon (publishable) key after applying `supabase/migrations/001_p
 
 `supabase/migrations/002_owner_scoped.sql` makes the table owner-scoped: everyone can read the
 aggregate columns (the owner id column is hidden); only the anonymous session that inserted a row
-can delete it; nobody can update. Synthetic demo runs can never be published. The anonymous session
+can delete it; nobody can update. The anonymous session
 is kept in the publishing browser's localStorage, so a row can be deleted from that browser only.
 
 ### Optional accounts (delete from any device)
@@ -394,7 +326,5 @@ device, then list/delete their own rows. In Supabase → Authentication → URL 
 ### Personal-information removal (`--strip-personal`, always on in the web app)
 
 `stake_audit/sanitize.py` reduces uploaded files to the fields the audit needs before analysis and
-discards original file names; reports only list removed field *names* and counts. It also classifies
-files automatically and picks up revealed seeds (a `{hash: seed}` file, or a `serverSeed` field on
-records), accepting a seed only if `sha256(seed)` matches its hash. Test: `python tests/test_sanitize.py`.
+discards original file names; reports only list removed field *names* and counts. Server seeds are never used or kept (`serverSeed` fields are dropped). Test: `python tests/test_sanitize.py`.
 The web app's Python copy is bundled at build time by `scripts/build.js` (no demo generator shipped).

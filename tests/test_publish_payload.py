@@ -21,13 +21,9 @@ class PublishPayloadTests(unittest.TestCase):
                                     "reps_ge_observed": 1}},
                 "whole_gated": {"lt100": {}},
             },
-            "verification": {"status": "ok", "sc": {"bets_verified": 3},
-                             "mismatches_total": 0},
-            "fresh_seed": {"status": "skipped"},
             "catalog_tests": {
                 "T31_nonce_completeness": {"interior_missing_nonces": 0},
                 "T32_seed_pairing": {"exact_1_to_1": True},
-                "T34_seed_uniformity": {"status": "skipped"},
             },
             "client_seed": "must-not-leak",
             "email": "must-not-leak@example.com",

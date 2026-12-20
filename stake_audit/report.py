@@ -2,7 +2,7 @@
 
 report.txt is an Account Seed Distribution Report for the uploaded
 archive only: uploaded data vs fair dealing — scope, totals,
-verification, core distribution finding, supporting patterns,
+core distribution finding, supporting patterns,
 alternatives, conclusion, limitations.
 Hash prefixes are at most 8 characters; no client seeds, full hashes
 or account identifiers are written.
@@ -61,8 +61,6 @@ def render_text(report):
     meta = report["metadata"]
     totals = report["totals"]
     strat = report.get("stratified_null") or {}
-    ver = report.get("verification") or {}
-    fresh = report.get("fresh_seed") or {}
     dq = report["ingest"]["data_quality"]
     lines = []
     add = lines.append
@@ -101,26 +99,7 @@ def render_text(report):
             f"{row['wager']:,.2f} SC wagered, RTP {row['rtp_pct']}%, "
             f"net {row['net']:+,.2f} SC")
     add("")
-    add("3. Cryptographic Verification")
-    add("-" * 72)
-    if ver.get("status") == "ok":
-        add(f"Revealed seeds supplied: {ver['revealed_seeds_supplied']}; "
-            f"SHA-256 commitment failures: "
-            f"{len(ver['commitment_failures'])}")
-        add(f"SC bets verified exactly: {ver['sc']['bets_verified']:,} "
-            f"({ver['sc']['wager_verified']:,.2f} SC wager) of "
-            f"{ver['sc']['bets_checked']:,} checked; "
-            f"mismatches: {ver['mismatches_total']}")
-        if ver["not_covered_by_game"]:
-            add("Not covered by a validated mapping (count only): " +
-                ", ".join(f"{g} {v['bets']:,}"
-                          for g, v in ver["not_covered_by_game"].items()))
-        add("Verification proves outcomes match the committed seeds. "
-            "It does not test how seeds were selected or assigned.")
-    else:
-        add("Not run: " + str(ver.get("reason", "no revealed seeds supplied")))
-    add("")
-    add("4. Core Distribution Finding (stratified shuffle null)")
+    add("3. Core Distribution Finding (stratified shuffle null)")
     add("-" * 72)
     if strat.get("status") == "ok":
         head = strat["whole"]["lt100"]
@@ -180,40 +159,7 @@ def render_text(report):
     else:
         add("Not run: " + str(strat.get("reason", "")))
     add("")
-    add("5. Fresh-Seed Counterfactual")
-    add("-" * 72)
-    if fresh.get("status") == "ok":
-        p = fresh["primary_recorded_blackjack"]
-        add(f"{fresh['batches']} batches, fresh 256-bit server seed per "
-            f"group per batch, RNG seed {fresh['rng_seed']}; validation "
-            f"{fresh['validation']['bets_matched']:,}/"
-            f"{fresh['validation']['bets_checked']:,} real-seed replays "
-            "exact before batches ran.")
-        add(_fmt_cut("Seeded groups below 100% RTP", p["lt100"],
-                     fresh["seeded_groups"]))
-        add(_fmt_cut("Seeded groups below 98% RTP", p["lt98"],
-                     fresh["seeded_groups"]))
-        add(f"Mean simulated payout {p['mean_sim_payout']:,.2f} SC/batch "
-            f"vs recorded {p['recorded_payout']:,.2f} SC; gap "
-            f"{p['gap_sc_per_batch']:+,.2f} SC/batch.")
-        add(f"Implied net under random assignment (mean): "
-            f"{p['implied_all_sc_net_under_random_assignment']:+,.2f} SC "
-            f"vs recorded {p['recorded_all_sc_net']:+,.2f} SC "
-            f"(batch SD {p['sim_seeded_net_sd']:,.2f} SC; individual "
-            "dealings spread widely).")
-        s = fresh["sensitivity_simulated_blackjack"]
-        add(f"Sensitivity (simulated blackjack): below-100% "
-            f"{s['lt100']['observed']} vs {s['lt100']['null_mean']} ± "
-            f"{s['lt100']['null_sd']}, z = {_z(s['lt100']['z'])}; gap "
-            f"{s['gap_sc_per_batch']:+,.2f} SC/batch.")
-        add("Per-game fresh-seed groups below 100% RTP (gated):")
-        for game, entry in sorted(fresh["per_game_lt100"].items()):
-            add(_fmt_cut(game, entry["lt100"],
-                         entry["qualifying_groups"]))
-    else:
-        add("Not run: " + str(fresh.get("reason", "")))
-    add("")
-    add("6. Temporal Patterns")
+    add("4. Temporal Patterns")
     add("-" * 72)
     if strat.get("status") == "ok":
         for label, key in (("Split-half by bet count", "split_half_count"),
@@ -246,7 +192,7 @@ def render_text(report):
     else:
         add("Not run.")
     add("")
-    add("7. Additional Tests")
+    add("5. Additional Tests")
     add("-" * 72)
     if strat.get("status") == "ok":
         t15 = strat["cumulative_crossings_T15"]
@@ -295,16 +241,6 @@ def render_text(report):
             f"{t32['server_seeds']} server seeds, exact 1:1 = "
             f"{t32['exact_1_to_1']}, mid-server-seed client changes "
             f"{t32['mid_server_seed_client_changes']}")
-    t34 = catalog.get("T34_seed_uniformity")
-    if t34 and t34.get("status") == "ok":
-        add(f"T34 seed uniformity ({t34['seeds']} seeds): bit balance "
-            f"z {t34['bit_balance_z']:+.2f}, max per-position |z| "
-            f"{t34['max_abs_per_position_z']} vs Bonferroni bound "
-            f"{t34['bonferroni_bound_z_alpha_0.05']}, byte chi2 "
-            f"{t34['byte_chi2']} df255 p={t34['byte_chi2_p']:.3g}. "
-            f"{t34['note']}")
-    elif t34:
-        add(f"T34 seed uniformity: not run ({t34.get('reason', '')})")
     t18 = catalog.get("T18_ordering") or {}
     if t18.get("status") == "ok":
         add(f"T18 ordering: runs p={t18['runs']['p']}, Mann-Kendall "
@@ -371,7 +307,7 @@ def render_text(report):
             f"bets, {t48['trim_last_10pct']['below100']} trimming last "
             f"10% (null mean {t48['stratified_null_below100_mean']})")
     add("")
-    add("8. Interpretation and Limitations")
+    add("6. Interpretation and Limitations")
     add("-" * 72)
     add("The group-count distribution and the money total answer "
         "different questions. A seed-count anomaly can be decisive "
@@ -385,13 +321,11 @@ def render_text(report):
         "gates are fixed in advance by the method, not chosen from "
         "the data. Games without a validated mapping keep recorded "
         "payouts in the counterfactual and are counted in totals and "
-        "the shuffle null. The current unrevealed seed and the "
-        "no-seed group cannot be cryptographically verified.")
+        "the shuffle null.")
     add("")
     add(f"Run: {meta['run_timestamp_utc']} | pipeline "
         f"v{meta['pipeline_version']} | shuffle RNG seed "
-        f"{meta['rng_seeds']['stratified']} | fresh-seed RNG seed "
-        f"{meta['rng_seeds']['fresh']}")
+        f"{meta['rng_seeds']['stratified']}")
     add("Input file hashes and all figures: report.json. "
         "Per-group table: seed_groups.csv.")
     priv = report.get("privacy")

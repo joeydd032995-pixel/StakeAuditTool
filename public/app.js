@@ -11,7 +11,6 @@ worker.onmessage = (e) => {
   else if (m.type === "ready") { setStatus("Ready."); busy(false); }
   else if (m.type === "progress") {
     $("bar").hidden = false; $("bar").value = (100 * m.done) / m.total;
-    setStatus(`Fresh-seed batch ${m.done}/${m.total}…`);
   } else if (m.type === "done") {
     $("bar").hidden = true; busy(false); setStatus("Done.");
     outputs = m; payload = JSON.parse(m.payload);
@@ -37,7 +36,7 @@ $("run").onclick = async () => {
   input.value = "";   // do not keep references to the selected files
   setStatus("Removing personal information and running audit…");
   worker.postMessage({ type: "run", files,
-    reps: +$("reps").value || 200, batches: +$("batches").value || 100, fresh: $("fresh").value },
+    reps: +$("reps").value || 200 },
     files.map((f) => f.buffer));
 };
 
@@ -104,14 +103,14 @@ async function loadPublic() {
   if (!ENABLED()) return;
   $("community").hidden = false;
   try {
-    const cols = "id,published_at,sc_bets,seed_groups,below_100_observed,below_100_z,verification_status";
+    const cols = "id,published_at,sc_bets,seed_groups,below_100_observed,below_100_z,sc_rtp_pct";
     const r = await fetch(base() + "/rest/v1/public_audit_metrics?select=" + cols + "&order=published_at.desc&limit=25",
       { headers: { apikey: CFG().SUPABASE_ANON_KEY } });
     if (!r.ok) throw new Error(r.status);
     const rows = await r.json();
     $("pubrows").innerHTML = rows.length ? rows.map((x) =>
       `<tr><td>${esc(x.published_at.slice(0, 10))}</td><td>${fmt(x.sc_bets)}</td><td>${fmt(x.seed_groups)}</td>` +
-      `<td>${fmt(x.below_100_observed)}</td><td>${fmt(x.below_100_z)}</td><td>${esc(x.verification_status)}</td></tr>`).join("")
+      `<td>${fmt(x.below_100_observed)}</td><td>${fmt(x.below_100_z)}</td><td>${fmt(x.sc_rtp_pct)}</td></tr>`).join("")
       : '<tr><td colspan="6">No published results yet.</td></tr>';
   } catch (e) { $("pubrows").innerHTML = '<tr><td colspan="6">Could not load results.</td></tr>'; }
   renderAccount();

@@ -39,7 +39,7 @@ function run(msg) {
     py.FS.writeFile("/raw/u" + String(i).padStart(4, "0") + ext, new Uint8Array(f.buffer));
   });
   self.progressCb = (d, t) => post({ type: "progress", done: d, total: t });
-  py.globals.set("_args", py.toPy({ reps: msg.reps, batches: msg.batches, fresh: msg.fresh }));
+  py.globals.set("_args", py.toPy({ reps: msg.reps }));
   try {
     py.runPython(`
 from js import progressCb
@@ -47,8 +47,7 @@ from stake_audit.cli import run_pipeline
 from stake_audit.publish import aggregate_payload
 import json
 a = _args if isinstance(_args, dict) else _args.to_py()
-report, paths = run_pipeline(["/raw"], "/out", reps=int(a["reps"]), batches=int(a["batches"]),
-    fresh_mode=a["fresh"], progress=lambda d, t: progressCb(d, t), strip_personal=True)
+report, paths = run_pipeline(["/raw"], "/out", reps=int(a["reps"]), strip_personal=True)
 _payload = json.dumps(aggregate_payload(report))
 `);
     const rd = (p) => py.FS.readFile(p, { encoding: "utf8" });

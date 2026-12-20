@@ -1,7 +1,7 @@
 """Privacy-preserving publication of aggregate audit metrics to Supabase.
 
 Only a deliberately allow-listed aggregate payload is transmitted. Raw
-archives, revealed seeds, transactions, hashes, paths, and account identifiers
+archives, hashes, paths, and account identifiers
 are never sent by this module.
 """
 from __future__ import annotations
@@ -57,11 +57,6 @@ def aggregate_payload(report: dict) -> dict:
     whole = strat.get("whole") or {}
     lt100 = whole.get("lt100") or {}
     gated = (strat.get("whole_gated") or {}).get("lt100") or {}
-    verification = report.get("verification") or {}
-    ver_sc = verification.get("sc") or {}
-    fresh = report.get("fresh_seed") or {}
-    fresh_primary = fresh.get("primary_recorded_blackjack") or {}
-    fresh_lt100 = fresh_primary.get("lt100") or {}
     ingest = report.get("ingest") or {}
     catalog = report.get("catalog_tests") or {}
 
@@ -94,16 +89,9 @@ def aggregate_payload(report: dict) -> dict:
         "gated_groups": number(strat.get("gated_groups")),
         "gated_below_100_observed": number(gated.get("observed")),
         "gated_below_100_z": number(gated.get("z")),
-        "verification_status": status(verification.get("status")),
-        "verified_sc_bets": number(ver_sc.get("bets_verified")),
-        "verification_mismatches": number(verification.get("mismatches_total")),
-        "fresh_status": status(fresh.get("status")),
-        "fresh_below_100_observed": number(fresh_lt100.get("observed")),
-        "fresh_below_100_z": number(fresh_lt100.get("z")),
         "catalog_t31_missing_nonces": number((catalog.get("T31_nonce_completeness") or {}).get("interior_missing_nonces")),
         "catalog_t32_exact_pairing": (catalog.get("T32_seed_pairing") or {}).get("exact_1_to_1")
             if isinstance((catalog.get("T32_seed_pairing") or {}).get("exact_1_to_1"), bool) else None,
-        "catalog_t34_status": status((catalog.get("T34_seed_uniformity") or {}).get("status")),
     }
 
 

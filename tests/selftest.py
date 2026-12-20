@@ -6,15 +6,13 @@
   python tests/selftest.py --cold     # cold fixture only
 
 Fair fixture: uniform random server seeds, fair by construction.
-A correct run shows no anomaly (headline |z| small, verification
-clean) — the pipeline must not cry wolf.
+A correct run shows no anomaly (headline |z| small) — the pipeline
+must not cry wolf.
 
 Cold fixture: seed assignment deliberately filtered toward
 below-100% group RTPs (see stake_audit/synthetic.py generate_cold),
-outcomes otherwise produced by the verified mappings. A correct run
-must detect it (headline z strongly positive, ~0 reps >= observed,
-on both nulls) while verification stays clean — detection power
-without any real player's data.
+A correct run must detect it (headline z strongly positive, ~0 reps
+>= observed) — detection power without any real player's data.
 
 Determinism: the fair fixture is run twice; report.json must be
 identical except the run timestamp.
@@ -41,7 +39,7 @@ CATALOG_KEYS = ("T18_ordering", "T20_stopping_rules",
                 "T22_stop_cold_decile", "T23_stake_weighting",
                 "T26_hour_dow", "T31_nonce_completeness",
                 "T32_seed_pairing", "T33_gc_slice",
-                "T34_seed_uniformity", "T35_account_vs_stated_edge",
+                "T35_account_vs_stated_edge",
                 "T48_seed_end_truncation")
 
 
@@ -52,17 +50,12 @@ def check(label, condition, detail=""):
         FAILURES.append(label)
 
 
-def run_fixture(name, batches=50):
+def run_fixture(name):
     archive = os.path.join(HERE, "..", "fixtures",
-                           f"synthetic_{name}_archive"
-                           if name == "cold" else "synthetic_archive")
-    seeds = os.path.join(
-        HERE, "..", "fixtures",
-        "synthetic_cold_revealed_seeds.json" if name == "cold"
-        else "synthetic_revealed_seeds.json")
+                           "synthetic_cold_archive" if name == "cold"
+                           else "synthetic_archive")
     with tempfile.TemporaryDirectory() as tmp:
-        report, paths = run_pipeline([archive], tmp, seeds_path=seeds,
-                                     batches=batches)
+        report, paths = run_pipeline([archive], tmp)
         with open(paths["report_txt"], encoding="utf-8") as fh:
             report_txt = fh.read()
     return report, report_txt
@@ -79,13 +72,6 @@ def check_common(label, report, report_txt, exp):
           strat["whole"]["lt100"]["observed"]
           == exp["observed_below100"],
           str(strat["whole"]["lt100"]["observed"]))
-    ver = report["verification"]
-    check(f"{label} verified exact, zero mismatches",
-          ver["sc"]["bets_verified"] == exp["verified_sc_bets"]
-          and ver["mismatches_total"] == exp["mismatches"]
-          and len(ver["commitment_failures"]) == 0,
-          f"{ver['sc']['bets_verified']} verified, "
-          f"{ver['mismatches_total']} mismatches")
     catalog = report.get("catalog_tests") or {}
     check(f"{label} all catalog tests present",
           all(k in catalog for k in CATALOG_KEYS))
@@ -118,14 +104,6 @@ def check_fair(report, report_txt):
     check("fair T16 MC p not tiny",
           gof.get("ks_mc_p", 0) > exp["t16_ks_mc_p_min"],
           str(gof.get("ks_mc_p")))
-    fresh = report["fresh_seed"]
-    check("fair fresh stage ok", fresh["status"] == "ok",
-          fresh.get("status", ""))
-    if fresh["status"] == "ok":
-        zf = fresh["primary_recorded_blackjack"]["lt100"]["z"]
-        check("fair fresh |z| small",
-              zf is not None and abs(zf) <= exp["fresh_lt100_z_abs_max"],
-              f"z={zf}")
 
 
 def check_cold(report, report_txt):
@@ -146,25 +124,6 @@ def check_cold(report, report_txt):
     check("cold T16 MC p tiny",
           gof.get("ks_mc_p", 1) <= exp["t16_ks_mc_p_max"],
           str(gof.get("ks_mc_p")))
-    fresh = report["fresh_seed"]
-    check("cold fresh stage ok", fresh["status"] == "ok",
-          fresh.get("status", ""))
-    if fresh["status"] == "ok":
-        p = fresh["primary_recorded_blackjack"]
-        check("cold fresh z strongly positive (detected)",
-              p["lt100"]["z"] is not None
-              and p["lt100"]["z"] >= exp["fresh_lt100_z_min"],
-              f"z={p['lt100']['z']}, {p['lt100']['observed']} observed "
-              f"vs null {p['lt100']['null_mean']} ± "
-              f"{p['lt100']['null_sd']}")
-        check("cold fresh batches >= observed ~0",
-              p["lt100"]["reps_ge_observed"]
-              <= exp["fresh_reps_ge_observed_max"],
-              f"{p['lt100']['reps_ge_observed']}/{fresh['batches']}")
-        check("cold fresh money gap positive",
-              p["gap_sc_per_batch"]
-              > exp["fresh_gap_sc_per_batch_min"],
-              f"{p['gap_sc_per_batch']:+.2f} SC/batch")
 
 
 def check_determinism(first_report):

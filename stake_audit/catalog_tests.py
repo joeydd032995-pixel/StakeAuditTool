@@ -1,5 +1,5 @@
-"""Catalog tests T31 (nonce completeness), T32 (client/server seed
-pairing) and T34 (seed-value uniformity).
+"""Catalog tests T31 (nonce completeness) and T32 (client/server seed
+pairing).
 
 T15/T16/T17 live in stats.py because they consume the stratified-null
 reps directly.
@@ -137,66 +137,4 @@ def seed_pairing(bets):
         "clients_with_multiple_server_seeds": multi_hash_clients,
         "mid_server_seed_client_changes": mid_changes,
         "groups_with_client_change": groups_with_change,
-    }
-
-
-def seed_uniformity(revealed):
-    """T34: revealed seed values as uniform 256-bit strings.
-
-    Tests generator uniformity only. Selection on simulated EV leaves
-    seed bits uniform, so a pass here does not test selection.
-    """
-    seeds = []
-    skipped = 0
-    for seed in revealed.values():
-        try:
-            raw = bytes.fromhex(seed)
-        except ValueError:
-            skipped += 1
-            continue
-        if len(raw) != 32:
-            skipped += 1
-            continue
-        seeds.append(raw)
-    if not seeds:
-        return {"test": "T34 seed-value uniformity", "status": "skipped",
-                "reason": "no 32-byte hex revealed seeds"}
-    n = len(seeds)
-    total_bits = n * 256
-    ones = sum(bin(byte).count("1") for raw in seeds for byte in raw)
-    bit_z = (ones - total_bits / 2) / math.sqrt(total_bits / 4)
-    # per-bit-position
-    position_ones = [0] * 256
-    for raw in seeds:
-        for byte_i, byte in enumerate(raw):
-            for bit in range(8):
-                if byte >> (7 - bit) & 1:
-                    position_ones[byte_i * 8 + bit] += 1
-    sd = math.sqrt(n / 4)
-    position_z = [(c - n / 2) / sd for c in position_ones]
-    max_abs_z = max(abs(z) for z in position_z)
-    bonferroni_z = NormalDist().inv_cdf(1 - 0.05 / (2 * 256))
-    # byte distribution chi-square
-    byte_counts = collections.Counter(
-        byte for raw in seeds for byte in raw)
-    expected = n * 32 / 256
-    chi2 = sum((byte_counts.get(v, 0) - expected) ** 2 / expected
-               for v in range(256))
-    return {
-        "test": "T34 seed-value uniformity",
-        "status": "ok",
-        "seeds": n,
-        "skipped_non_256bit": skipped,
-        "bit_balance_ones_fraction": round(ones / total_bits, 6),
-        "bit_balance_z": round(bit_z, 2),
-        "max_abs_per_position_z": round(max_abs_z, 2),
-        "bonferroni_bound_z_alpha_0.05": round(bonferroni_z, 2),
-        "positions_beyond_bonferroni": sum(
-            1 for z in position_z if abs(z) > bonferroni_z),
-        "byte_chi2": round(chi2, 2),
-        "byte_chi2_df": 255,
-        "byte_chi2_p": _chi2_sf(chi2, 255),
-        "note": ("This tests generator uniformity, not selection: "
-                 "selecting seeds on simulated EV leaves the seed "
-                 "bits themselves uniform."),
     }

@@ -5,10 +5,9 @@ Everything else (account/user ids, usernames, emails, IPs, device info,
 free-text fields, unknown keys, original file names) is dropped before
 analysis and is never written to any output.
 
-Files are also classified automatically: archive JSON, CSV, or a
-revealed-seeds mapping ({serverSeedHash: serverSeed}). Revealed seeds are
-also picked up from records that carry a ``serverSeed`` field, but only
-when sha256(seed) matches that record's ``serverSeedHash``.
+Only archive data is needed: daily archive JSON files or a pre-parsed
+CSV. Any other file (for example a seeds file) is ignored, and any
+``serverSeed`` field on a record is dropped.
 
 Only field *names* and counts are reported about what was removed, never
 values.
@@ -18,14 +17,10 @@ from __future__ import annotations
 
 import collections
 import csv
-import hashlib
 import json
 import os
-import re
 
 from .model import STATE_FIELD
-
-HEX64 = re.compile(r"^[0-9a-fA-F]{64}$")
 
 # Fields the audit reads from an archive record's "data" object.
 DATA_KEEP = ("id", "gameName", "currency", "amount", "payout",
@@ -35,13 +30,7 @@ CSV_KEEP = ("created_at", "game", "currency", "amount", "payout",
             "state_json")
 
 
-def _is_seed_map(obj):
-    return (isinstance(obj, dict) and obj and
-            all(isinstance(k, str) and HEX64.match(k) and
-                isinstance(v, str) for k, v in obj.items()))
-
-
-def _clean_record(rec, dropped, seeds):
+def _clean_record(rec, dropped):
     if not isinstance(rec, dict):
         dropped["<non-record entry>"] += 1
         return None
@@ -54,11 +43,6 @@ def _clean_record(rec, dropped, seeds):
     for k in data:
         if k not in out_data:
             dropped["data." + k] += 1
-    seed = data.get("serverSeed")
-    h = data.get("serverSeedHash")
-    if (isinstance(seed, str) and isinstance(h, str) and
-            hashlib.sha256(seed.encode()).hexdigest() == h):
-        seeds[h] = seed
     out = {"data": out_data}
     for k in ("id", "created_at"):
         if k in rec:
@@ -85,15 +69,13 @@ def prepare(paths, out_dir):
     """Sanitize ``paths`` (files/dirs) into ``out_dir``.
 
     Returns {"inputs": [paths of sanitized archive/CSV files],
-             "seeds": {hash: seed}, "privacy": {...summary...}}.
+             "privacy": {...summary...}}.
     """
     os.makedirs(out_dir, exist_ok=True)
     dropped = collections.Counter()
-    seeds = {}
     inputs = []
     summary = {"files_received": 0, "archive_files": 0, "csv_files": 0,
-               "seed_files": 0, "files_ignored": 0, "records": 0,
-               "revealed_seeds_found": 0}
+               "files_ignored": 0, "records": 0}
     for n, path in enumerate(_expand(paths), 1):
         summary["files_received"] += 1
         name = f"file-{n:04d}"           # original file names are discarded
@@ -121,18 +103,12 @@ def prepare(paths, out_dir):
         except (ValueError, UnicodeDecodeError):
             summary["files_ignored"] += 1
             continue
-        if _is_seed_map(raw):
-            for h, s in raw.items():
-                if hashlib.sha256(s.encode()).hexdigest() == h:
-                    seeds[h] = s
-            summary["seed_files"] += 1
-            continue
         if isinstance(raw, dict):
             raw = raw.get("bets") or raw.get("records")
         if not isinstance(raw, list):
             summary["files_ignored"] += 1
             continue
-        cleaned = [c for c in (_clean_record(r, dropped, seeds) for r in raw)
+        cleaned = [c for c in (_clean_record(r, dropped) for r in raw)
                    if c is not None]
         dest = os.path.join(out_dir, name + ".json")
         with open(dest, "w", encoding="utf-8") as out:
@@ -140,11 +116,9 @@ def prepare(paths, out_dir):
         inputs.append(dest)
         summary["archive_files"] += 1
         summary["records"] += len(cleaned)
-    summary["revealed_seeds_found"] = len(seeds)
     summary["fields_removed"] = dict(sorted(dropped.items()))
     summary["notes"] = ("Only the fields needed for the audit were kept; all "
                         "other fields and original file names were removed "
-                        "before analysis. Client seeds and server seeds are "
-                        "used in memory for verification and never written "
-                        "to any report.")
-    return {"inputs": inputs, "seeds": seeds, "privacy": summary}
+                        "before analysis. Client seeds are used in memory "
+                        "only and never written to any report.")
+    return {"inputs": inputs, "privacy": summary}

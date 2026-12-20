@@ -18,13 +18,10 @@
     <h2>1. Upload</h2>
     <label>Your archive files <span class="hint">(daily JSON files from your bet archive, or a pre-parsed CSV; select them all at once)</span>
       <input id="files" type="file" multiple accept=".json,.csv"></label>
-    <p class="hint">Revealed server seeds are picked up automatically when they are present in your files, and used only to verify results in memory. Names, emails, IDs and other unneeded fields are removed on load, and original file names are discarded.</p>
+    <p class="hint">Only archive files are needed (no server seeds). Names, emails, IDs and other unneeded fields are removed on load, and original file names are discarded.</p>
     <details><summary>Advanced</summary>
     <div class="row">
       <label>Shuffle reps <input id="reps" type="number" value="200" min="20" max="2000"></label>
-      <label>Fresh-seed batches <input id="batches" type="number" value="100" min="10" max="1000"></label>
-      <label>Fresh-seed test
-        <select id="fresh"><option value="auto">auto (on if seeds found)</option><option value="off">off (faster)</option><option value="on">force on</option></select></label>
     </div></details>
     <div class="row">
       <button id="run" disabled>Run audit</button>
@@ -46,7 +43,7 @@
 
   <section class="card" id="pub" hidden>
     <h2>3. Optional anonymous publication</h2>
-    <p>Publishes only the aggregate allow-list below (no files, seeds, hashes, per-seed or per-game rows) via anonymous sign-in. Others can view the aggregates read-only; only you can delete your own rows.</p>
+    <p>Publishes only the aggregate allow-list below (no files, hashes, per-seed or per-game rows) via anonymous sign-in. Others can view the aggregates read-only; only you can delete your own rows.</p>
     <pre id="payload"></pre>
     <button id="publish" class="secondary">Publish these aggregates</button>
     <span id="pubstatus" class="status"></span>
@@ -54,7 +51,7 @@
 
   <section class="card" id="community" hidden>
     <h2>Published aggregates <span class="hint">(read-only)</span></h2>
-    <table><thead><tr><th>Date</th><th>SC bets</th><th>Seed groups</th><th>Groups &lt;100%</th><th>z</th><th>Verification</th></tr></thead>
+    <table><thead><tr><th>Date</th><th>SC bets</th><th>Seed groups</th><th>Groups &lt;100%</th><th>z</th><th>RTP %</th></tr></thead>
     <tbody id="pubrows"></tbody></table>
   </section>
 
@@ -76,7 +73,7 @@
     </div>
   </section>
 
-  <footer>Verification proves outcomes weren't altered after commitment; it says nothing about how seeds were assigned. See the method notes in the report.</footer>
+  <footer>Statistical audit of archive data only; it cannot prove how seeds were assigned. See the method notes in the report.</footer>
 </main>
 <script src="config.js"></script>
 <script src="app.js"></script>
