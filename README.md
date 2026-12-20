@@ -388,3 +388,10 @@ project URL and anon (publishable) key after applying `supabase/migrations/001_p
 aggregate columns (the owner id column is hidden); only the anonymous session that inserted a row
 can delete it; nobody can update. Synthetic demo runs can never be published. The anonymous session
 is kept in the publishing browser's localStorage, so a row can be deleted from that browser only.
+
+### Optional accounts (delete from any device)
+
+Publishing is anonymous. A user can optionally link an email (Supabase upgrades their anonymous
+session in place, so the same user id keeps ownership) or sign in with an emailed link on another
+device, then list/delete their own rows. In Supabase → Authentication → URL Configuration set the
+**Site URL** to the deployed site and add it to **Redirect URLs**.
