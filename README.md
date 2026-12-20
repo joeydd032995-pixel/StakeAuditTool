@@ -381,3 +381,10 @@ network calls.
 (files never leave the machine). `vercel.json` serves `public/` with no build step.
 To enable optional anonymous publication, fill `public/config.js` with the Supabase
 project URL and anon (publishable) key after applying `supabase/migrations/001_public_audit_metrics.sql`.
+
+### Data access model (v1.2.0 web app)
+
+`supabase/migrations/002_owner_scoped.sql` makes the table owner-scoped: everyone can read the
+aggregate columns (the owner id column is hidden); only the anonymous session that inserted a row
+can delete it; nobody can update. Synthetic demo runs can never be published. The anonymous session
+is kept in the publishing browser's localStorage, so a row can be deleted from that browser only.

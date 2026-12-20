@@ -48,10 +48,21 @@
 
   <section class="card" id="pub" hidden>
     <h2>3. Optional anonymous publication</h2>
-    <p>Publishes only the aggregate allow-list below (no files, seeds, hashes, per-seed or per-game rows) to a public table via anonymous sign-in.</p>
+    <p>Publishes only the aggregate allow-list below (no files, seeds, hashes, per-seed or per-game rows) via anonymous sign-in. Only real audits can be published — never the synthetic demos. Others can view the aggregates read-only; only you can delete your own rows (from this browser).</p>
     <pre id="payload"></pre>
     <button id="publish" class="secondary">Publish these aggregates</button>
     <span id="pubstatus" class="status"></span>
+  </section>
+
+  <section class="card" id="community" hidden>
+    <h2>Published aggregates <span class="hint">(read-only)</span></h2>
+    <table><thead><tr><th>Date</th><th>SC bets</th><th>Seed groups</th><th>Groups &lt;100%</th><th>z</th><th>Verification</th></tr></thead>
+    <tbody id="pubrows"></tbody></table>
+    <div id="mine" hidden>
+      <h3>Your published results</h3>
+      <table><tbody id="minerows"></tbody></table>
+      <span id="minestatus" class="status"></span>
+    </div>
   </section>
 
   <footer>Verification proves outcomes weren't altered after commitment; it says nothing about how seeds were assigned. See the method notes in the report.</footer>
