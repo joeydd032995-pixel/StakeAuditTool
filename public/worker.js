@@ -33,14 +33,27 @@ function run(msg) {
   py.FS.mkdirTree("/in/archive"); py.FS.mkdirTree("/in/csv"); py.FS.mkdirTree("/in/tx"); py.FS.mkdirTree("/out");
   const inputs = [];
   let hasJson = false;
-  msg.files.forEach((f, i) => {
+  let seeds = null;
+  if (msg.demo) {
+    py.globals.set("_demo", msg.demo);
+    py.runPython(`
+import os, shutil
+from stake_audit import synthetic
+os.makedirs("/in/gen", exist_ok=True)
+(synthetic.generate_cold if _demo == "cold" else synthetic.generate)("/in/gen")
+for n in os.listdir("/in/gen"):
+    if n == "revealed_seeds.json": shutil.move("/in/gen/" + n, "/in/seeds.json")
+    elif n.endswith(".json"): shutil.move("/in/gen/" + n, "/in/archive/" + n)
+`);
+    hasJson = true; seeds = "/in/seeds.json";
+  }
+  (msg.files || []).forEach((f, i) => {
     const safe = String(i).padStart(4, "0") + "-" + f.name.replace(/[^\w.\-]/g, "_");
     if (f.name.toLowerCase().endsWith(".csv")) {
       py.FS.writeFile("/in/csv/" + safe, new Uint8Array(f.buffer)); inputs.push("/in/csv/" + safe);
     } else { py.FS.writeFile("/in/archive/" + safe, new Uint8Array(f.buffer)); hasJson = true; }
   });
   if (hasJson) inputs.unshift("/in/archive");
-  let seeds = null;
   if (msg.seeds) { py.FS.writeFile("/in/seeds.json", new Uint8Array(msg.seeds)); seeds = "/in/seeds.json"; }
   const tx = (msg.tx || []).map((f, i) => {
     const p = "/in/tx/" + i + ".csv"; py.FS.writeFile(p, new Uint8Array(f.buffer)); return p;

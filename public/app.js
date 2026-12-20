@@ -3,7 +3,7 @@ const worker = new Worker("worker.js");
 let outputs = null, payload = null;
 
 function setStatus(t) { $("status").textContent = t; }
-function busy(b) { $("run").disabled = b; $("demo").disabled = b; }
+function busy(b) { $("run").disabled = b; $("demo").disabled = b; $("demo-cold").disabled = b; }
 
 worker.onmessage = (e) => {
   const m = e.data;
@@ -49,13 +49,13 @@ $("run").onclick = async () => {
   start(files, seeds, tx);
 };
 
-$("demo").onclick = async () => {
-  setStatus("Fetching demo data…");
-  const man = await (await fetch("manifest.json")).json();
-  const files = await Promise.all(man.demo.map(async (n) => ({ name: n, buffer: await (await fetch("demo/" + n)).arrayBuffer() })));
-  const seeds = await (await fetch("demo/revealed_seeds.json")).arrayBuffer();
-  start(files, seeds, []);
+const demo = (mode) => () => {
+  busy(true); $("out").hidden = true; $("pub").hidden = true; setStatus("Generating synthetic " + mode + " data…");
+  worker.postMessage({ type: "run", demo: mode, reps: +$("reps").value || 200,
+    batches: mode === "cold" ? 50 : (+$("batches").value || 100), fresh: "auto" });
 };
+$("demo").onclick = demo("fair");
+$("demo-cold").onclick = demo("cold");
 
 function dl(name, text, type) {
   const a = document.createElement("a");
