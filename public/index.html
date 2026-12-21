@@ -44,9 +44,10 @@
 
   <section class="card" id="pub" hidden>
     <h2>3. Optional publication</h2>
-    <p>Publishes only the aggregate allow-list below (no files, hashes, per-seed or per-game rows) . Ghost-mode rows are fully anonymous and permanent; rows published while signed in can be deleted by you later. Others can only view.</p>
+    <p>Publishes only the aggregate allow-list below (no files, hashes, per-seed or per-game rows) . Ghost-mode rows are fully anonymous and permanent; rows published while signed in can be deleted by you later. Duplicate archives are detected from one-way hashes in the payload (exact repeats and overlapping bets) and are not added twice. Others can only view.</p>
     <p id="pubmode" class="hint"></p>
     <pre id="payload"></pre>
+    <div id="ts"></div>
     <button id="publish" class="secondary">Publish these aggregates</button>
     <span id="pubstatus" class="status"></span>
   </section>

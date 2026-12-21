@@ -2,5 +2,6 @@
 // (Supabase project URL + publishable key). Leave empty to disable.
 window.STAKE_AUDIT_CONFIG = {
   SUPABASE_URL: "https://pwfumtrgwjvjctnxpdfc.supabase.co",
-  SUPABASE_ANON_KEY: "sb_publishable_lypMfyZ7q0nbJi3UIlno1A_pDPL0opq"
+  SUPABASE_ANON_KEY: "sb_publishable_lypMfyZ7q0nbJi3UIlno1A_pDPL0opq",
+  TURNSTILE_SITEKEY: ""   // public Cloudflare Turnstile site key (required for publishing)
 };

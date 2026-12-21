@@ -25,12 +25,16 @@ class PublishPayloadTests(unittest.TestCase):
                 "T31_nonce_completeness": {"interior_missing_nonces": 0},
                 "T32_seed_pairing": {"exact_1_to_1": True},
             },
+            "archive_keys": {"archive_fingerprint": "a" * 64, "account_key": "b" * 64,
+                             "minhash": ["0" * 16] * 64},
             "client_seed": "must-not-leak",
             "email": "must-not-leak@example.com",
         }
         payload = aggregate_payload(report)
         self.assertEqual(payload["sc_bets"], 3)
         self.assertEqual(payload["below_100_z"], 2.5)
+        self.assertEqual(payload["archive_fingerprint"], "a" * 64)
+        self.assertEqual(len(payload["minhash"]), 64)
         forbidden = ("email", "client_seed", "server_seed", "hash_prefix",
                      "input_files", "transactions", "account_id", "path")
         for key in payload:

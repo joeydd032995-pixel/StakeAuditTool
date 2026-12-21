@@ -19,7 +19,7 @@ worker.onmessage = (e) => {
       $("pubmode").textContent = $("ghost").checked
         ? "Ghost mode: published with no account; this row cannot be deleted later."
         : "Signed in: this row will be tied to your account so you can delete it later.";
-      $("payload").textContent = JSON.stringify(payload, null, 2); $("pub").hidden = false;
+      $("payload").textContent = JSON.stringify(payload, null, 2); $("pub").hidden = false; showTurnstile();
     }
     $("out").scrollIntoView({ behavior: "smooth" });
   } else if (m.type === "error") {
@@ -101,7 +101,7 @@ async function loadPublic() {
   $("community").hidden = false;
   try {
     const cols = "id,published_at,sc_bets,seed_groups,below_100_observed,below_100_z,sc_rtp_pct";
-    const r = await fetch(base() + "/rest/v1/public_audit_metrics?select=" + cols + "&order=published_at.desc&limit=25",
+    const r = await fetch(base() + "/rest/v1/pooled_audit_metrics?select=" + cols + "&order=published_at.desc&limit=25",
       { headers: { apikey: CFG().SUPABASE_ANON_KEY } });
     if (!r.ok) throw new Error(r.status);
     const rows = await r.json();
@@ -167,22 +167,57 @@ $("minerows").onclick = async (e) => {
   } catch (err) { e.target.disabled = false; $("minestatus").textContent = "Delete failed: " + err.message; }
 };
 
+// ---- Local duplicate hint (this browser only; the server does the real de-duplication) ----
+const PKEY = "stake_audit_published";
+const published = () => load(PKEY, []);
+const ERR = {
+  duplicate_archive: "This exact archive is already in the pool, so it was not added again.",
+  already_have_larger_or_equal: "A larger or equal version of this archive (overlapping bets) is already published, so this one was not added.",
+  rate_limited: "Too many publish attempts from your network. Try again later.",
+  captcha_failed: "The captcha check failed. Please retry.", captcha_required: "Please complete the captcha first.",
+  not_configured: "Publishing is not configured on the server yet.", invalid_session: "Your sign-in expired. Sign in again or use Ghost mode.",
+};
+let tsId = null, tsToken = "";
+function showTurnstile() {
+  const key = CFG().TURNSTILE_SITEKEY;
+  if (!key) { $("pubstatus").textContent = "Publishing is not configured yet (captcha site key missing)."; $("publish").disabled = true; return; }
+  const draw = () => {
+    if (tsId !== null) { turnstile.reset(tsId); tsToken = ""; return; }
+    tsId = turnstile.render("#ts", { sitekey: key, callback: (t) => { tsToken = t; }, "expired-callback": () => { tsToken = ""; } });
+  };
+  if (window.turnstile) return draw();
+  const s = document.createElement("script");
+  s.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit"; s.async = true; s.onload = draw;
+  document.head.appendChild(s);
+}
+
 $("publish").onclick = async () => {
-  $("pubstatus").textContent = "Publishing…";
+  $("pubstatus").textContent = "";
   try {
     const ghost = $("ghost").checked;
     const tok = ghost ? null : await getToken();
     if (!ghost && !tok) throw new Error("turn on Ghost mode or sign in with your email first");
-    const headers = { apikey: CFG().SUPABASE_ANON_KEY, "Content-Type": "application/json" };
-    if (tok) headers.Authorization = "Bearer " + tok;   // ghost: anon key only, no user id
-    // return=minimal: ghost rows have no owner and cannot be read back or deleted by the publisher
-    const r = await fetch(base() + "/rest/v1/public_audit_metrics", { method: "POST",
-      headers: { ...headers, Prefer: "return=minimal" }, body: JSON.stringify(payload) });
-    if (!r.ok) throw new Error(r.status + " " + (await r.text()).slice(0, 200));
-    $("pubstatus").textContent = ghost ? "Published in ghost mode." : "Published. You can delete it below.";
+    const prev = published();
+    if (prev.some((x) => x.fp === payload.archive_fingerprint))
+      throw new Error("you already published this exact archive from this browser");
+    const same = prev.find((x) => x.account_key === payload.account_key && x.records >= payload.records_kept);
+    if (same && !confirm("You already published a version of this archive with " + same.records.toLocaleString() +
+        " records from this browser. The server will reject it if it is not larger. Try anyway?")) return;
+    if (!tsToken) throw new Error("complete the captcha first");
+    $("pubstatus").textContent = "Publishing…";
+    const headers = { "Content-Type": "application/json" };
+    if (tok) headers.Authorization = "Bearer " + tok;
+    const r = await fetch("/api/publish", { method: "POST", headers,
+      body: JSON.stringify({ payload, turnstile_token: tsToken }) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(ERR[j.error] || j.error || r.status);
+    save(PKEY, prev.concat([{ fp: payload.archive_fingerprint, account_key: payload.account_key,
+      records: payload.records_kept, at: new Date().toISOString().slice(0, 10) }]));
+    $("pubstatus").textContent = (ghost ? "Published in ghost mode." : "Published. You can delete it below.") +
+      (j.merged_with_existing ? " It replaces your earlier, smaller version in the pooled totals." : "");
     $("publish").disabled = true;
-    loadPublic();
-  } catch (err) { $("pubstatus").textContent = "Failed: " + err.message; }
+    loadPublic(); renderAccount();
+  } catch (err) { $("pubstatus").textContent = "Failed: " + err.message; if (window.turnstile && tsId !== null) { turnstile.reset(tsId); tsToken = ""; } }
 };
 
 const redirected = consumeAuthRedirect();

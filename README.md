@@ -194,6 +194,8 @@ Two bundled synthetic archives bracket the behaviour:
 python tests/selftest.py           # fair + cold + determinism
 python tests/test_sanitize.py      # personal-info removal
 PYTHONPATH=. python tests/test_publish_payload.py
+python tests/test_fingerprint.py
+node tests/test_api_validate.js && node tests/test_api_handler.js
 ```
 
 `tests/expected_outputs.json` holds the expectations. The fixtures were
@@ -216,6 +218,7 @@ reports or source files.
 stake_audit/
   __main__.py / cli.py   entry point and orchestration
   sanitize.py            strips personal fields and file names
+  fingerprint.py         duplicate-detection keys (fingerprint, account key, MinHash)
   ingest.py              archive JSON + CSV loading
   model.py               bet record, config/stratum derivation
   stats.py               totals, groups, stratified null, temporal, T15-T17
@@ -229,78 +232,41 @@ tests/                   selftest.py + expected_outputs.json (synthetic only)
 ```
 
 
-## v1.2.0 — optional anonymous aggregate publication
+## Optional publication to the pooled public archive (web app only)
 
-The audit remains **local-only by default**. The original invocation still works:
+The CLI is local-only (it has no `--publish`). The web app can publish a strict allow-list of aggregate
+numbers through `api/publish.js`, a small Vercel function. Direct table inserts are disabled; the function
+is the only way in:
 
-```bash
-pip install -r requirements.txt
-python -m stake_audit --input path/to/archive-json-dir --out output-dir
-```
+1. **Cloudflare Turnstile** is verified server-side.
+2. The payload is **validated and recomputed**: unknown keys dropped, numeric ranges checked, RTP and net
+   recomputed from wager/payout, counts cross-checked, key formats checked. (Keys themselves cannot be
+   recomputed server-side because the archive never leaves the browser.)
+3. The database function `publish_audit()` (migration `006`) **rate-limits** (5/hour and 20/day per hashed
+   IP, 1000/day overall; IPs are stored only as a salted hash and purged after a day) and **de-duplicates**.
 
-To publish the aggregate result after the local report has been written, add
-`--publish`:
+### Duplicate detection (one-way hashes only, computed in the browser by `stake_audit/fingerprint.py`)
 
-```bash
-python -m stake_audit --input path/to/archive-json-dir --out output-dir --publish
-```
+- `archive_fingerprint`: SHA-256 of the sorted bet ids: an exact re-upload is rejected (unique index).
+- `account_key`: hash of the earliest bet id: the same player's growing archive keeps the same key.
+- `minhash`: 64 MinHash minima over the bet ids: any shared bet between two archives shows up as matching
+  positions, so partial overlaps are caught even when the earliest bet is missing.
+- Overlapping archives form one group. A new upload is accepted only if it has more records than the group's
+  largest published version; the view `pooled_audit_metrics` (used by the public table and for pooled
+  statistics) keeps one row, the largest, per group.
+- A browser-local hint warns before re-publishing something this device already published.
+- Limits: the keys are self-reported, so a determined user can forge them; disjoint periods of one player
+  look like different players. None of the hashes are exposed through the public API.
 
-### Supabase anonymous login configuration
+### Setup
 
-This release uses Supabase Anonymous Auth. No email, password, username,
-profile, or account details are requested or sent by the pipeline.
+Supabase: apply `supabase/migrations/001`-`006`. Then register the gate secret's hash (never the secret):
+`insert into private.publish_gate(secret_hash) values ('<sha256 hex of PUBLISH_SECRET>');`
 
-1. Create a Supabase project.
-2. In **Authentication → Providers / Sign In**, enable **Anonymous Sign-Ins**.
-3. Open the SQL Editor and run `supabase/migrations/001_public_audit_metrics.sql`.
-4. Copy `.env.example` to `.env` (or export the values in your shell) and set:
-   - `SUPABASE_URL`: project URL.
-   - `SUPABASE_ANON_KEY`: publishable/legacy anon key (never a service-role key).
-5. Export the variables into the shell before running with `--publish`:
-
-```bash
-# Option A: load the .env file in the current shell
-set -a
-. ./.env
-set +a
-
-# Or export the two variables directly:
-export SUPABASE_URL="https://YOUR-PROJECT-REF.supabase.co"
-export SUPABASE_ANON_KEY="YOUR_PUBLIC_ANON_KEY"
-```
-
-The CLI creates an anonymous Supabase Auth session and inserts one row into
-`public.public_audit_metrics`. It does not require a user-facing login form.
-The database is publicly readable for aggregate comparisons. Inserts require
-an authenticated session, which can be anonymous. No update/delete policy is
-created.
-
-### What is and is not uploaded
-
-The publisher uses a strict allow-list of aggregate numeric metrics and a
-small number of status flags: record counts, SC/GC totals, aggregate seed-group
-distribution statistics, and selected catalog-test
-summaries.
-
-It never uploads source JSON, server seeds, client seeds, full or partial
-server-seed hashes, per-seed rows, per-game rows, account
-names, email addresses, usernames, input file names, local paths, or input
-file hashes. The publisher does not inspect or transmit those fields.
-
-**Privacy boundary:** the database row contains no user profile fields. Supabase
-Auth and infrastructure may still process ordinary network metadata (such as
-IP address and request logs) outside the row; this client cannot promise that
-the hosting provider collects no network metadata. Do not use a service-role
-key in this client. For a public write endpoint, enable Supabase CAPTCHA /
-abuse protections and review project rate limits before broad release.
-
-### Publication failure behaviour
-
-The local report is generated before publication is attempted. If publication
-fails, the CLI exits with code 2 and leaves the local `report.json`,
-`report.txt`, and `seed_groups.csv` intact. Runs without `--publish` make no
-network calls.
-
+Vercel environment variables: `SUPABASE_URL`, `SUPABASE_ANON_KEY` (public), `PUBLISH_SECRET` (random,
+matches the registered hash) and `TURNSTILE_SECRET` (Cloudflare Turnstile secret key). Put the Turnstile
+**site** key in `public/config.js` (`TURNSTILE_SITEKEY`). Until both are set, publishing reports
+"not configured". Anonymous Sign-Ins stay off; the Supabase CAPTCHA setting must stay off for email sign-in.
 
 ## Web app (Vercel)
 
@@ -313,8 +279,7 @@ project URL and anon (publishable) key after applying `supabase/migrations/001_p
 
 Anonymous Sign-Ins are **not** used. Publishing is opt-in:
 
-- **Ghost mode** (checkbox when uploading): no account, no sign-in. The browser inserts the aggregate
-  row with the public key only (`supabase/migrations/005_ghost_mode.sql`); the row has no owner and
+- **Ghost mode** (checkbox when uploading): no account, no sign-in. The row has no owner and
   cannot be deleted by anyone through the site.
 - **Email sign-in** (optional): sign in with an emailed link and publish rows tied to your account;
   list and delete them from any device. In Supabase set **Site URL**/**Redirect URLs** to the deployed

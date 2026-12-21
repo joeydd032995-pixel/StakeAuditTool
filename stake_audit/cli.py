@@ -1,10 +1,10 @@
 """Command-line entry point.
 
     python -m stake_audit --input DIR_OR_CSV [--input ...] --out DIR
-        [--reps 200] [--rng-seed 20261205] [--strip-personal] [--publish]
+        [--reps 200] [--rng-seed 20261205] [--strip-personal]
 
 Input is archive data only: daily archive JSON files or a pre-parsed CSV.
-Everything runs locally; no network calls unless --publish is given.
+Everything runs locally; no network calls.
 """
 
 from __future__ import annotations
@@ -16,6 +16,7 @@ import os
 import sys
 import tempfile
 
+from .fingerprint import archive_keys
 from . import __version__
 from .catalog_tests import nonce_completeness, seed_pairing
 from .catalog_tests2 import (account_total_vs_stated_edge, gc_slice,
@@ -52,6 +53,7 @@ def run_pipeline(input_paths, out_dir, reps=200, rng_seed=20261205,
         },
         "ingest": {k: v for k, v in ingest.items() if k != "input_files"},
         "privacy": privacy,
+        "archive_keys": archive_keys(bets),
         "totals": totals(bets),
         "seed_groups": seed_groups(bets),
     }
@@ -105,8 +107,6 @@ def main(argv=None):
     parser.add_argument("--strip-personal", action="store_true",
                         help="remove personal/unneeded fields and original "
                              "file names from inputs before analysis")
-    parser.add_argument("--publish", action="store_true",
-                        help="publish anonymous aggregate metrics to Supabase")
     parser.add_argument("--reps", type=int, default=200,
                         help="stratified shuffle reps (default 200)")
     parser.add_argument("--rng-seed", type=int, default=20261205,
@@ -116,17 +116,6 @@ def main(argv=None):
     report, paths = run_pipeline(
         args.input, args.out, reps=args.reps, rng_seed=args.rng_seed,
         strip_personal=args.strip_personal)
-
-    if args.publish:
-        from .publish import publish_report
-        try:
-            result = publish_report(paths["report_json"])
-            print("anonymous aggregate publication: success "
-                  f"({result['uploaded_fields']} allow-listed fields)")
-        except Exception as exc:
-            print(f"anonymous aggregate publication failed: {exc}",
-                  file=sys.stderr)
-            return 2
 
     strat = report["stratified_null"]
     print(f"records: {report['ingest']['records_kept']:,}  "
