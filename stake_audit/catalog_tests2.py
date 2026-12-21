@@ -196,8 +196,8 @@ def account_total_vs_stated_edge(bets, sigma_override=None):
         "z": round(z, 2) if z is not None else None,
         "plain_statement": (
             "The money total is within ordinary variance at these bet "
-            "sizes (|z| < 2); the seed-group count distribution, not "
-            "the money total, is the anomaly."
+            "sizes (|z| < 2), so it neither supports nor contradicts the "
+            "seed-group results."
             if z is not None and abs(z) < 2 else
             "The money total itself is outside ordinary variance "
             "(|z| >= 2) on this archive."),
