@@ -10,6 +10,8 @@ or account identifiers are written.
 
 from __future__ import annotations
 
+import textwrap
+
 import csv
 import json
 import os
@@ -307,21 +309,35 @@ def render_text(report):
             f"bets, {t48['trim_last_10pct']['below100']} trimming last "
             f"10% (null mean {t48['stratified_null_below100_mean']})")
     add("")
-    add("6. Interpretation and Limitations")
+    def para(text):
+        for line in textwrap.wrap(text, 72):
+            add(line)
+
+    add("6. How to Read These Results")
     add("-" * 72)
-    add("The group-count distribution and the money total answer "
-        "different questions. A seed-count anomaly can be decisive "
-        "while the overall net remains within ordinary variance at "
-        "the player's bet sizes; neither figure substitutes for the "
-        "other. These tests observe the distribution of dealt seeds; "
-        "selection or biased generation, if present, is not directly "
-        "observed by any test here. Results are account-specific and "
-        "statistical. A single +2 sigma result among many tests is "
-        "weak evidence; the headline thresholds (100/98/97.75%) and "
-        "gates are fixed in advance by the method, not chosen from "
-        "the data. Games without a validated mapping keep recorded "
-        "payouts in the counterfactual and are counted in totals and "
-        "the shuffle null.")
+    para("Two different checks. This report looks at two separate things: "
+        "how your seed groups turned out (how many came in below 100% "
+        "return), and how much money you won or lost overall. One does "
+        "not replace the other. Your overall win/loss can look completely "
+        "ordinary, especially at small bet sizes, even when the seed-group "
+        "pattern is unusual.")
+    add("")
+    para("What the numbers mean. The 'z' score says how far your results "
+        "are from what random dealing would typically produce. Around 0 is "
+        "normal. A z of +2 is a mild signal and not strong evidence by "
+        "itself, because with many tests some will look unusual by chance. "
+        "A much larger z, or several tests pointing the same way, matters "
+        "more.")
+    add("")
+    para("What this cannot show. The tests only look at the results of the "
+        "seeds you were given. They cannot see how those seeds were chosen "
+        "or created, so they cannot prove or rule out unfair seed "
+        "selection. The results describe this one account only and are "
+        "statistical, not proof.")
+    add("")
+    para("How the tests were set up. The cut-offs used (100%, 98% and "
+        "97.75% return) and the minimum group sizes were fixed in advance "
+        "by the method, not picked after looking at your data.")
     add("")
     add(f"Run: {meta['run_timestamp_utc']} | pipeline "
         f"v{meta['pipeline_version']} | shuffle RNG seed "
