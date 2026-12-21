@@ -3,7 +3,11 @@ const worker = new Worker("worker.js");
 let outputs = null, payload = null;
 
 function setStatus(t) { $("status").textContent = t; }
-function busy(b) { $("run").disabled = b; }
+let working = true;
+const consentNeeded = () => { const c = window.STAKE_AUDIT_CONFIG || {}; return !!(c.SUPABASE_URL && c.SUPABASE_ANON_KEY); };
+function updateRun() { $("run").disabled = working || (consentNeeded() && !$("consent").checked); }
+function busy(b) { working = b; updateRun(); }
+$("consent").onchange = updateRun;
 
 worker.onmessage = (e) => {
   const m = e.data;
@@ -15,11 +19,11 @@ worker.onmessage = (e) => {
     $("bar").hidden = true; busy(false); setStatus("Done.");
     outputs = m; payload = JSON.parse(m.payload);
     $("report").textContent = m.txt; $("out").hidden = false;
-    if (ENABLED() && ($("ghost").checked || load(SKEY, null))) {
-      $("pubmode").textContent = $("ghost").checked
-        ? "Ghost mode: published with no account; this row cannot be deleted later."
-        : "Signed in: this row will be tied to your account so you can delete it later.";
-      $("payload").textContent = JSON.stringify(payload, null, 2); $("pub").hidden = false; showTurnstile();
+    if (ENABLED()) {
+      $("pubmode").textContent = load(SKEY, null)
+        ? "Signed in: this row will be tied to your account so you can delete it later."
+        : "Not signed in: this row is anonymous and cannot be deleted later.";
+      $("payload").textContent = JSON.stringify(payload, null, 2); $("pub").hidden = false; showTurnstile(); $("pubstatus").textContent = "Adding your summary to the public log (complete the check if shown)…";
     }
     $("out").scrollIntoView({ behavior: "smooth" });
   } else if (m.type === "error") {
@@ -34,7 +38,8 @@ const read = async (f) => ({ name: f.name, buffer: await f.arrayBuffer() });
 $("run").onclick = async () => {
   const input = $("files"), fs = [...input.files];
   if (!fs.length) return setStatus("Choose your archive files first.");
-  busy(true); $("out").hidden = true; $("pub").hidden = true; $("publish").disabled = false; $("pubstatus").textContent = ""; setStatus("Reading files…");
+  busy(true); $("out").hidden = true; $("pub").hidden = true; $("publish").hidden = true; autoDone = false; $("pubstatus").textContent = ""; setStatus("Reading files…");
+  if (consentNeeded() && !$("consent").checked) return setStatus("Please tick the box to agree first.");
   const files = await Promise.all(fs.map(read));
   input.value = "";   // do not keep references to the selected files
   setStatus("Removing personal information and running audit…");
@@ -51,7 +56,8 @@ $("dl-txt").onclick = () => dl("report.txt", outputs.txt, "text/plain");
 $("dl-json").onclick = () => dl("report.json", outputs.json, "application/json");
 $("dl-csv").onclick = () => dl("seed_groups.csv", outputs.csv, "text/csv");
 
-// ---- Optional publication: ghost mode (no account) or signed-in (deletable) ----
+// ---- Automatic publication to the public log (signed-in: deletable; otherwise anonymous) ----
+let autoDone = false;
 const CFG = () => window.STAKE_AUDIT_CONFIG || {};
 const ENABLED = () => !!(CFG().SUPABASE_URL && CFG().SUPABASE_ANON_KEY);
 const base = () => CFG().SUPABASE_URL.replace(/\/$/, "");
@@ -183,7 +189,7 @@ function showTurnstile() {
   if (!key) { $("pubstatus").textContent = "Publishing is not configured yet (captcha site key missing)."; $("publish").disabled = true; return; }
   const draw = () => {
     if (tsId !== null) { turnstile.reset(tsId); tsToken = ""; return; }
-    tsId = turnstile.render("#ts", { sitekey: key, callback: (t) => { tsToken = t; }, "expired-callback": () => { tsToken = ""; } });
+    tsId = turnstile.render("#ts", { sitekey: key, callback: (t) => { tsToken = t; publishNow(); }, "expired-callback": () => { tsToken = ""; } });
   };
   if (window.turnstile) return draw();
   const s = document.createElement("script");
@@ -191,34 +197,41 @@ function showTurnstile() {
   document.head.appendChild(s);
 }
 
-$("publish").onclick = async () => {
-  $("pubstatus").textContent = "";
+$("publish").onclick = () => { if (!tsToken) $("pubstatus").textContent = "Complete the check above, then publishing continues."; publishNow(); };
+
+async function publishNow() {
+  if (autoDone || !payload || !tsToken) return;
+  autoDone = true; $("publish").hidden = true;
   try {
-    const ghost = $("ghost").checked;
-    const tok = ghost ? null : await getToken();
-    if (!ghost && !tok) throw new Error("turn on Ghost mode or sign in with your email first");
+    const tok = await getToken();   // signed in: row is owned and deletable; otherwise anonymous
     const prev = published();
-    if (prev.some((x) => x.fp === payload.archive_fingerprint))
-      throw new Error("you already published this exact archive from this browser");
-    const same = prev.find((x) => x.account_key === payload.account_key && x.records >= payload.records_kept);
-    if (same && !confirm("You already published a version of this archive with " + same.records.toLocaleString() +
-        " records from this browser. The server will reject it if it is not larger. Try anyway?")) return;
-    if (!tsToken) throw new Error("complete the captcha first");
-    $("pubstatus").textContent = "Publishing…";
+    if (prev.some((x) => x.fp === payload.archive_fingerprint)) {
+      $("pubstatus").textContent = "Your results are shown above. This exact archive was already added from this browser, so it was not added again.";
+      return;
+    }
+    $("pubstatus").textContent = "Adding your summary to the public log…";
     const headers = { "Content-Type": "application/json" };
     if (tok) headers.Authorization = "Bearer " + tok;
     const r = await fetch("/api/publish", { method: "POST", headers,
       body: JSON.stringify({ payload, turnstile_token: tsToken }) });
     const j = await r.json().catch(() => ({}));
-    if (!r.ok) throw new Error(ERR[j.error] || j.error || r.status);
+    if (!r.ok) {
+      const dup = j.error === "duplicate_archive" || j.error === "already_have_larger_or_equal";
+      $("pubstatus").textContent = (dup ? "Your results are shown above. " : "Could not add to the public log: ") +
+        (ERR[j.error] || j.error || r.status);
+      if (!dup) { autoDone = false; $("publish").hidden = false; if (window.turnstile && tsId !== null) { turnstile.reset(tsId); tsToken = ""; } }
+      return;
+    }
     save(PKEY, prev.concat([{ fp: payload.archive_fingerprint, account_key: payload.account_key,
       records: payload.records_kept, at: new Date().toISOString().slice(0, 10) }]));
-    $("pubstatus").textContent = (ghost ? "Published in ghost mode." : "Published. You can delete it below.") +
+    $("pubstatus").textContent = "Added to the public log." + (tok ? " You can delete it below." : "") +
       (j.merged_with_existing ? " It replaces your earlier, smaller version in the pooled totals." : "");
-    $("publish").disabled = true;
     loadPublic(); renderAccount();
-  } catch (err) { $("pubstatus").textContent = "Failed: " + err.message; if (window.turnstile && tsId !== null) { turnstile.reset(tsId); tsToken = ""; } }
-};
+  } catch (err) {
+    autoDone = false; $("publish").hidden = false;
+    $("pubstatus").textContent = "Could not add to the public log: " + err.message;
+  }
+}
 
 const redirected = consumeAuthRedirect();
 loadPublic();

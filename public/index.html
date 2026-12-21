@@ -11,7 +11,7 @@
   <h1>Seed-Distribution Audit</h1>
   <p class="lead">Upload your bet archive files and get a plain-language report comparing your data with fair dealing.
   Everything is analysed <strong>in your browser</strong>: personal information is stripped automatically before analysis,
-  and your files are never stored or sent anywhere. Only if you choose to, you can publish anonymous summary numbers to the public log.</p>
+  and your files are never stored or sent anywhere. Summary results from each audit are added to the public log (see below).</p>
   <p class="hint">Independent tool for Stake.us-format archives. Not affiliated with Stake.us.</p>
 
   <section class="card">
@@ -19,7 +19,9 @@
     <label>Your archive files <span class="hint">(daily JSON files from your bet archive, or a pre-parsed CSV; select them all at once)</span>
       <input id="files" type="file" multiple accept=".json,.csv"></label>
     <p class="hint">Only archive files are needed (no server seeds). Names, emails, IDs and other unneeded fields are removed on load, and original file names are discarded.</p>
-    <label class="ghost"><input type="checkbox" id="ghost"> <b>Ghost mode</b> &mdash; after the audit, allow me to publish my aggregate results to the public log with no account and no sign-in. Off by default; a ghost row cannot be deleted later.</label>
+    <label class="consent"><input type="checkbox" id="consent"> <b>I understand that my bet data will be logged in the public log.</b>
+      Only aggregate results are logged: no individual bets, files, names or seeds.</label>
+    <p class="note" id="privacy-note">Everything is analysed in your browser: personal information is stripped automatically before analysis, and your personal information is never stored or sent anywhere.</p>
     <details><summary>Advanced</summary>
     <div class="row">
       <label>Shuffle reps <input id="reps" type="number" value="200" min="20" max="2000"></label>
@@ -43,12 +45,12 @@
   </section>
 
   <section class="card" id="pub" hidden>
-    <h2>3. Optional publication</h2>
-    <p>Publishes only the aggregate allow-list below (no files, hashes, per-seed or per-game rows) . Ghost-mode rows are fully anonymous and permanent; rows published while signed in can be deleted by you later. Duplicate archives are detected from one-way hashes in the payload (exact repeats and overlapping bets) and are not added twice. Others can only view.</p>
+    <h2>3. Public log</h2>
+    <p>After the audit, only the aggregate allow-list below is added to the public log (no files, hashes, per-seed or per-game rows). Rows are anonymous and permanent unless you were signed in with an email, in which case you can delete them later. Duplicate archives are detected from one-way hashes in the payload (exact repeats and overlapping bets) and are not added twice. Others can only view.</p>
     <p id="pubmode" class="hint"></p>
     <pre id="payload"></pre>
     <div id="ts"></div>
-    <button id="publish" class="secondary">Publish these aggregates</button>
+    <button id="publish" class="secondary" hidden>Retry publishing</button>
     <span id="pubstatus" class="status"></span>
   </section>
 
@@ -60,7 +62,7 @@
 
   <section class="card" id="acct" hidden>
     <h2>Your published results <span class="hint">(optional account)</span></h2>
-    <p class="hint">Optional. Ghost mode needs no account. If you sign in with an email you can also publish rows you can delete later from any device; the email is held by the sign-in service, never in the public table.</p>
+    <p class="hint">Optional. No account is needed. If you sign in with an email, rows you add are tied to it so you can delete them later from any device; the email is held by the sign-in service, never in the public table.</p>
     <p id="whoami"></p>
     <div class="row">
       <input id="email" type="email" placeholder="you@example.com" autocomplete="email">

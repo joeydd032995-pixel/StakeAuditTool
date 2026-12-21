@@ -17,3 +17,5 @@ footer{opacity:.65;font-size:13px;margin-top:28px}
 table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;padding:5px 8px;border-bottom:1px solid var(--bd)}h3{margin:18px 0 6px;font-size:15px}
 
 label.ghost{font-weight:400;border:1px solid #dfe1ea;border-radius:8px;padding:10px}
+label.consent{font-weight:400;border:1px solid #dfe1ea;border-radius:8px;padding:10px}
+.note{font-size:.9em;border-left:3px solid #8a93b8;padding:6px 10px;margin:8px 0;color:#444}

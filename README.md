@@ -232,9 +232,9 @@ tests/                   selftest.py + expected_outputs.json (synthetic only)
 ```
 
 
-## Optional publication to the pooled public archive (web app only)
+## Pooled public archive (web app only)
 
-The CLI is local-only (it has no `--publish`). The web app can publish a strict allow-list of aggregate
+The CLI is local-only (it has no `--publish`). The web app adds a strict allow-list of aggregate
 numbers through `api/publish.js`, a small Vercel function. Direct table inserts are disabled; the function
 is the only way in:
 
@@ -275,15 +275,15 @@ matches the registered hash) and `TURNSTILE_SECRET` (Cloudflare Turnstile secret
 To enable optional anonymous publication, fill `public/config.js` with the Supabase
 project URL and anon (publishable) key after applying `supabase/migrations/001_public_audit_metrics.sql`.
 
-### Data access model (v1.3 web app)
+### Data access model (v1.4 web app)
 
-Anonymous Sign-Ins are **not** used. Publishing is opt-in:
+Anonymous Sign-Ins are **not** used. To run an audit the user must tick a consent box ("I understand that my
+bet data will be logged in the public log"), because every audit's aggregate summary is added to the public
+log automatically (no individual bets, files, names or seeds; Turnstile + duplicate checks apply).
 
-- **Ghost mode** (checkbox when uploading): no account, no sign-in. The row has no owner and
-  cannot be deleted by anyone through the site.
-- **Email sign-in** (optional): sign in with an emailed link and publish rows tied to your account;
-  list and delete them from any device. In Supabase set **Site URL**/**Redirect URLs** to the deployed
-  site and keep CAPTCHA protection off (the page sends no captcha token).
+- **Not signed in** (default): the row is anonymous and cannot be deleted by anyone through the site.
+- **Signed in with an emailed link** (optional): rows are tied to the account; the owner can list and delete them
+  from any device. In Supabase set **Site URL**/**Redirect URLs** to the deployed site and keep CAPTCHA protection off.
 
 Everyone can read the aggregate columns (the owner id is hidden); nobody can update.
 
