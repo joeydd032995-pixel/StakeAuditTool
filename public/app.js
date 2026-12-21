@@ -176,6 +176,7 @@ async function afterAudit(txt) {
     if (r.status === 409) {
       const q = await rest("user_audits?select=id,public_id&archive_fingerprint=eq." + payload.archive_fingerprint);
       const [row] = await q.json(); dashId = row && row.id;
+      if (row && chartsData) await rest("user_audits?id=eq." + row.id, { method: "PATCH", body: JSON.stringify({ charts: chartsData }) }).catch(() => {});
       $("savestatus").textContent = "This archive is already in your dashboard (not saved twice).";
       if (row && row.public_id) { $("pubstatus").textContent = "It is already in the public log."; autoDone = true; loadDashboard(); return; }
     } else if (!r.ok) throw new Error(r.status + " " + (await r.text()).slice(0, 150));
@@ -258,7 +259,7 @@ $("dashrows").onclick = async (e) => {
     if (v) {
       const r = await rest("user_audits?select=report_txt,charts,payload&id=eq." + encodeURIComponent(v));
       const [row] = await r.json(); if (!row) throw new Error("not found");
-      outputs = { txt: row.report_txt }; showReport(row.report_txt, false, row.charts || Charts.fromPayload(row.payload));
+      outputs = { txt: row.report_txt }; showReport(row.report_txt, false, row.charts || Charts.fromReportText(row.report_txt, row.payload));
     } else if (d) {
       if (!confirm("Delete this record from your dashboard?" + (e.target.dataset.pub
         ? "\n\nThe matching public log entry is permanent and will be retained." : ""))) return;

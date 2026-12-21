@@ -140,7 +140,8 @@
   function render(d) {
     if (!d || !d.v) return '<p class="hint">No chart data is available for this record.</p>';
     const out = [], G = d.groups;
-    if (d.partial) out.push(`<p class="note">This is an older record. Only its headline summary was saved, so just the charts that summary supports are shown. Run the audit again on your archive to get the full set.</p>`);
+    const note = d.note || (d.partial ? "This is an older record. Only its headline summary was saved, so just the charts that summary supports are shown. Run the audit again on your archive to get the full set." : "");
+    if (note) out.push(`<p class="note">${esc(note)}</p>`);
     if (d.head && d.head.length) {
       const nm = { lt100: "Lost money overall (below 100%)", lt98: "Below 98%", "lt97.75": "Below 97.75%" };
       const h = d.head[0];
@@ -209,14 +210,14 @@
       const n = d.nonce;
       out.push(card("Are any of your bets missing?",
         "Each bet has a running number inside its seed group. Gaps in those numbers mean bets are missing from the archive.",
-        tile([["Bets checked", num(n.rows, 0)], ["Missing bets", num(n.miss, 0)], ["Seed groups with gaps", num(n.gaps, 0) + " of " + num(n.pairs, 0)], ["Complete", isNum(n.cov) ? (n.cov * 100).toFixed(2) + "%" : "—"]]),
+        tile([["Bets checked", num(n.rows, 0)], ["Missing bets", num(n.miss, 0)], isNum(n.gaps) ? ["Seed groups with gaps", num(n.gaps, 0) + " of " + num(n.pairs, 0)] : null, ["Complete", isNum(n.cov) ? (n.cov * 100).toFixed(2) + "%" : "—"]].filter(Boolean)),
         n.miss ? `${num(n.miss, 0)} bets are missing. Even if all of them were losses, your losing seed groups would only go from ${num(n.o, 0)} to ${num(n.hi, 0)}.` : "No gaps found, so the archive looks complete."));
     }
     if (d.pair) {
       const p = d.pair;
       out.push(card("Do your seeds line up cleanly?",
         "Each server seed should go with one client seed, and client seeds should only change when the server seed does.",
-        barChart(["Client seeds", "Server seeds", "Client seed changed mid-group", "Server seeds with several client seeds"], [p.c, p.s, p.mid, p.multi], { ylabel: "Count", fmt: (x) => num(x, 0), cls: ["e", "e", "o", "o"], label: "Seed pairing counts", b: 56 }),
+        barChart(["Client seeds", "Server seeds", "Client seed changed mid-group", "Server seeds with several client seeds"].slice(0, isNum(p.multi) ? 4 : 3), [p.c, p.s, p.mid, p.multi].filter(isNum), { ylabel: "Count", fmt: (x) => num(x, 0), cls: ["e", "e", "o", "o"], label: "Seed pairing counts", b: 56 }),
         p.one && !p.mid && !p.multi ? "Every server seed matches exactly one client seed and none changed mid-group. Nothing odd here." : "Some seeds do not pair one-to-one, which is worth noting."));
     }
     if (d.gc) {
@@ -240,7 +241,7 @@
         barChart(cats, vals, { ylabel: "Seed groups that lost money", fmt: (x) => num(x, 0), refs: isNum(t.m) ? [{ v: t.m, label: "Expected by chance (" + num(t.m) + ")", cls: "e" }] : [], cls: ["o", "o", "o"], label: "Losing seed groups after trimming seed ends" }),
         `${num(t.full, 0)} with all bets, ${num(t.l10, 0)} without the last 10, ${num(t.p10, 0)} without the last 10%. ${Math.abs(t.full - t.p10) <= Math.max(3, t.full * 0.1) ? "The pattern barely changes, so it does not depend on seed endings." : "Trimming changes the count noticeably."}`));
     }
-    return out.length > (d.partial ? 1 : 0) ? `<div class="charts">${out.join("")}</div>` : '<p class="hint">Not enough data to draw charts for this record.</p>';
+    return out.length > (note ? 1 : 0) ? `<div class="charts">${out.join("")}</div>` : '<p class="hint">Not enough data to draw charts for this record.</p>';
   }
 
   // Public log: one bar per logged audit, how unusual it was
@@ -259,6 +260,60 @@
   function fromPayload(p) {
     p = p || {}; const d = { v: 1, partial: true, groups: p.seed_groups };
     if (isNum(p.below_100_observed) && isNum(p.below_100_null_mean)) d.head = [{ k: "lt100", o: p.below_100_observed, m: p.below_100_null_mean, s: p.below_100_null_sd || 0, z: p.below_100_z }];
+    return d;
+  }
+
+
+  // Older records have no saved chart data, but their saved written report holds most of the numbers.
+  function fromReportText(txt, payload) {
+    const t = String(txt || ""), flat = t.replace(/\s+/g, " "), N = (x) => Number(String(x).replace(/,/g, "").replace("−", "-"));
+    const d = { v: 1, note: "This is an older record, so its charts are rebuilt from the saved written report. A few charts that need the full data (running trend, evidence by game, per-game advertised check) are only available for audits run now." };
+    const head = [], re = /(?:Under|Groups below) (100|98|97\.75)% RTP: (\d+) of (\d+)(?:\s+\(by chance: about ([\d.]+), typically within ±([\d.]+); z = ([+\-−.\d]+)\)| observed \| null ([\d.]+) ± ([\d.]+) \| z = ([+\-−.\d]+))/g;
+    let m, seen = {};
+    while ((m = re.exec(t))) { if (seen[m[1]]) continue; seen[m[1]] = 1;
+      head.push({ k: m[1] === "100" ? "lt100" : m[1] === "98" ? "lt98" : "lt97.75", o: +m[2], m: +(m[4] || m[7]), s: +(m[5] || m[8]), z: N(m[6] || m[9]) }); d.groups = +m[3]; }
+    if (head.length) d.head = head;
+    const bands = []; const rb = /^\s+([\d.]+-(?:[\d.]+|inf))%: (\d+)(?: \(expected ([\d.]+)\)| vs ([\d.]+))/gm;
+    while ((m = rb.exec(t))) bands.push({ b: m[1], o: +m[2], m: +(m[3] || m[4]), s: 0 });
+    if (bands.length) d.bands = bands;
+    const gi = t.search(/By game \(|Per-game groups below/), gs = gi >= 0 ? t.slice(gi).split(/\n\s*\n/)[0] : "", pg = [];
+    const rg = /^\s+(\w[\w ]*): (\d+) of (\d+)(?:\s+\(by chance: about ([\d.]+), typically within ±([\d.]+); z = ([+\-−.\d]+)\)| observed \| null ([\d.]+) ± ([\d.]+) \| z = ([+\-−.\d]+))/gm;
+    while ((m = rg.exec(gs))) pg.push({ g: m[1], o: +m[2], m: +(m[4] || m[7]), s: +(m[5] || m[8]), z: N(m[6] || m[9]) });
+    if (pg.length) d.pergame = pg;
+    m = /as played (\d+) of \d+; ([^\[]*?)\[T20\]/.exec(flat);
+    if (m) { const rules = [], rr = /(?:stopped once )?(ahead|down)(?: by)? (\d+)% (\d+) of/g; let q;
+      while ((q = rr.exec(m[2]))) rules.push([(q[1] === "ahead" ? "stop hot " : "stop cold ") + (q[1] === "ahead" ? 100 + +q[2] : 100 - +q[2]), +q[3]]);
+      if (rules.length) d.stop = { obs: +m[1], m: head[0] ? head[0].m : null, rules }; }
+    m = /Missing bets: (\d+) gaps in the bet numbering across ([\d,]+) bets \(([\d.]+)% complete[^)]*\)\. Seed groups under 100%: (\d+) as recorded; (\d+) if every missing bet was a loss/.exec(flat);
+    if (m) d.nonce = { miss: +m[1], rows: N(m[2]), cov: +m[3] / 100, o: +m[4], hi: +m[5] };
+    m = /Seed pairing: (\d+) client seeds and (\d+) server seeds; one-to-one: (yes|no); client seed changed in the middle of a server seed (\d+) times/.exec(flat);
+    if (m) d.pair = { c: +m[1], s: +m[2], one: m[3] === "yes", mid: +m[4], multi: null };
+    d.conf = {};
+    m = /allowing for the hour of day, chance would give about [\d.]+ groups under 100% \(explains (-?[\d.]+)% of the gap\); allowing for the day of week, about [\d.]+ \(explains (-?[\d.]+)%/.exec(flat);
+    if (m) { d.conf.hour = +m[1]; d.conf.dow = +m[2]; }
+    m = /your largest bets returned ([\d.]+)% vs ([\d.]+)% for the rest/.exec(flat);
+    if (m) { d.conf.top = +m[1]; d.conf.rest = +m[2]; }
+    m = /expected to lose about (-?[\d,.]+) SC on what you wagered; you actually (lost|won) (-?[\d,.]+) SC.*?z = ([+\-−.\d]+)/.exec(flat);
+    if (m) d.edge = { exp: N(m[1]), act: (m[2] === "won" ? -1 : 1) * N(m[3]), z: N(m[4]), games: [] };
+    m = /Seed ends: seed groups under 100%: (\d+) as played; (\d+) ignoring the last 10 bets of each seed; (\d+) ignoring the last 10%; by chance about ([\d.]+)/.exec(flat);
+    if (m) d.trim = { full: +m[1], l10: +m[2], p10: +m[3], m: +m[4] };
+    // older wording of the same checks
+    if (!d.stop && (m = /T20 stopping rules: observed (\d+)\/\d+ gated below 100%[^;]*; (.*)/.exec(t))) {
+      const rules = [], rr = /stop_(hot|cold)_(\d+) (\d+)\/\d+/g; let q;
+      while ((q = rr.exec(m[2]))) rules.push(["stop " + q[1] + " " + q[2], +q[3]]);
+      if (rules.length) d.stop = { obs: +m[1], m: head[0] ? head[0].m : null, rules };
+    }
+    if (!d.nonce && (m = /T31 nonce completeness: (\d+) interior missing nonces in ([\d,]+) seeded rows, max gap \d+, coverage ([\d.]+); below-100% count (\d+) observed, (\d+) if missing all losses/.exec(t)))
+      d.nonce = { miss: +m[1], rows: N(m[2]), cov: +m[3], o: +m[4], hi: +m[5] };
+    if (!d.pair && (m = /T32 seed pairing: (\d+) client seeds, (\d+) server seeds, exact 1:1 = (True|False), mid-server-seed client changes (\d+)/.exec(t)))
+      d.pair = { c: +m[1], s: +m[2], one: m[3] === "True", mid: +m[4], multi: null };
+    if (!isNum(d.conf.hour) && (m = /hour-refined null mean [\d.]+ \((-?[\d.]+)% of gap\), DOW-refined null mean [\d.]+ \((-?[\d.]+)% of gap\)/.exec(t))) { d.conf.hour = +m[1]; d.conf.dow = +m[2]; }
+    if (!isNum(d.conf.top) && (m = /top amount decile RTP ([\d.]+)% vs rest ([\d.]+)%/.exec(t))) { d.conf.top = +m[1]; d.conf.rest = +m[2]; }
+    if (!d.edge && (m = /T35 account total vs stated edge: expected loss (-?[\d,.]+) SC, actual loss (-?[\d,.]+) SC.*?z = ([+\-−.\d]+)/.exec(t)))
+      d.edge = { exp: N(m[1]), act: N(m[2]), z: N(m[3]), games: [] };
+    if (!d.trim && (m = /T48 seed-end truncation: below-100% (\d+) observed, (\d+) trimming last 10 bets, (\d+) trimming last 10% \(null mean ([\d.]+)\)/.exec(t)))
+      d.trim = { full: +m[1], l10: +m[2], p10: +m[3], m: +m[4] };
+    if (!d.head && payload) { const p = fromPayload(payload); if (p.head) { d.head = p.head; d.groups = p.groups; } }
     return d;
   }
 
@@ -295,5 +350,5 @@
     return { hero, charts: `<div class="charts">${out.join("")}</div>` };
   }
 
-  window.Charts = { extract, render, publicLog, fromPayload, pooled };
+  window.Charts = { extract, render, publicLog, fromPayload, fromReportText, pooled };
 })();
