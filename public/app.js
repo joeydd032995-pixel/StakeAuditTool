@@ -101,7 +101,7 @@ async function renderAuth(msg) {
   $("auth").hidden = false;
   if (msg) $("acctstatus").textContent = msg;
   const tok = await getToken().catch(() => null);
-  signedIn = !!tok;
+  signedIn = !!tok; $("auth").hidden = signedIn;
   $("signedout").hidden = signedIn; $("signedin").hidden = !signedIn; $("app").hidden = !signedIn;
   $("dashwrap").hidden = !signedIn; $("needsignin").hidden = $("needsignin2").hidden = signedIn;
   if (signedIn) { $("whoami").textContent = "Signed in as " + (jwt(tok).email || "your account") + "."; loadDashboard(); }
@@ -130,7 +130,7 @@ function showReport(txt, fresh, charts) {
   if (fresh) {
     $("charts").innerHTML = html; $("report").textContent = txt; $("out").hidden = false;
     $("dl-json").hidden = $("dl-csv").hidden = false;
-    showTab("audit"); $("out").scrollIntoView({ behavior: "smooth" });
+    showTab("public"); $("out").scrollIntoView({ behavior: "smooth" });
   } else {
     $("dcharts").innerHTML = html; $("dreport").textContent = txt; $("detail").hidden = false;
     showTab("dash"); $("detail").scrollIntoView({ behavior: "smooth" });
@@ -256,9 +256,9 @@ $("dashrows").onclick = async (e) => {
   const v = e.target.dataset && e.target.dataset.view, d = e.target.dataset && e.target.dataset.del;
   try {
     if (v) {
-      const r = await rest("user_audits?select=report_txt,charts&id=eq." + encodeURIComponent(v));
+      const r = await rest("user_audits?select=report_txt,charts,payload&id=eq." + encodeURIComponent(v));
       const [row] = await r.json(); if (!row) throw new Error("not found");
-      outputs = { txt: row.report_txt }; showReport(row.report_txt, false, row.charts);
+      outputs = { txt: row.report_txt }; showReport(row.report_txt, false, row.charts || Charts.fromPayload(row.payload));
     } else if (d) {
       if (!confirm("Delete this record from your dashboard?" + (e.target.dataset.pub
         ? "\n\nThe matching public log entry is permanent and will be retained." : ""))) return;
@@ -274,13 +274,14 @@ $("dashrows").onclick = async (e) => {
 // ---------- public log (read-only) ----------
 async function loadPublic() {
   if (!ENABLED()) return;
-  $("community").hidden = false;
+  $("community").hidden = false; $("latest").hidden = false;
   try {
-    const cols = "id,published_at,sc_bets,seed_groups,below_100_observed,below_100_z,sc_rtp_pct";
-    const r = await fetch(base() + "/rest/v1/pooled_audit_metrics?select=" + cols + "&order=published_at.desc&limit=25",
+    const cols = "id,published_at,sc_bets,sc_wager,sc_payout,seed_groups,below_100_observed,below_100_null_mean,below_100_null_sd,below_100_z,sc_rtp_pct";
+    const r = await fetch(base() + "/rest/v1/pooled_audit_metrics?select=" + cols + "&order=published_at.desc&limit=1000",
       { headers: { apikey: KEY() } });
     if (!r.ok) throw new Error(r.status);
-    const rows = await r.json();
+    const all = await r.json(), rows = all.slice(0, 25);
+    if (window.Charts) { const pl = Charts.pooled(all); $("hero").innerHTML = pl.hero; $("poolcharts").innerHTML = pl.charts; }
     $("pubrows").innerHTML = rows.length ? rows.map((x) =>
       `<tr><td>${esc(x.published_at.slice(0, 10))}</td><td>${fmt(x.sc_bets)}</td><td>${fmt(x.seed_groups)}</td>` +
       `<td>${fmt(x.below_100_observed)}</td><td>${fmt(x.below_100_z)}</td><td>${fmt(x.sc_rtp_pct)}</td></tr>`).join("")

@@ -9,11 +9,33 @@
 <body>
 <main>
   <h1>Seed-Distribution Audit</h1>
-  <p class="lead">Upload your bet archive files and get a plain-language report comparing your data with fair dealing.
-  Everything is analysed <strong>in your browser</strong>: personal information is stripped automatically before analysis,
-  and your files are never stored or sent anywhere. You need an account; each audit is saved to your private dashboard and its aggregate summary is added to the public log.</p>
-  <p class="hint">Independent tool for Stake.us-format archives. Not affiliated with Stake.us.</p>
+  <p class="lead">An open log of independent audits of Stake.us-format bet archives. Everyone can see the results below.
+  To add your own, sign in and upload your archive: it is analysed <strong>in your browser</strong>, personal information is stripped automatically, and your files are never stored or sent anywhere.</p>
+  <p class="hint">Independent tool. Not affiliated with Stake.us.</p>
 
+  <div id="whobar" class="whobar">
+    <div id="signedin" hidden>
+      <span id="whoami"></span>
+      <button id="signout" class="secondary">Sign out</button>
+    </div>
+  </div>
+
+  <nav class="tabs" role="tablist">
+    <button class="tab on" data-tab="public" role="tab">Public log &amp; new audit</button>
+    <button class="tab" data-tab="dash" role="tab">My dashboard</button>
+  </nav>
+
+  <div class="panel" id="tab-public">
+  <section class="card" id="community" hidden>
+    <h2>What the public log shows so far</h2>
+    <div id="hero"></div>
+    <div id="poolcharts"></div>
+  </section>
+
+  <section class="card">
+    <h2>Add your own audit</h2>
+    <p class="hint">Sign in, tick the consent box, upload your archive files. The result is saved to your private dashboard and its aggregate summary is added to the public log.</p>
+  </section>
   <section class="card" id="auth" hidden>
     <h2>Sign in</h2>
     <p class="hint">An account is required to run an audit, so your results are saved to a private dashboard that only you can see. Your email and password are handled by the sign-in service and never appear in the public log.</p>
@@ -28,20 +50,9 @@
         <button id="magic" class="secondary">Email me a sign-in link</button>
       </div>
     </div>
-    <div id="signedin" hidden>
-      <p id="whoami"></p>
-      <button id="signout" class="secondary">Sign out</button>
-    </div>
     <span id="acctstatus" class="status"></span>
   </section>
 
-  <nav class="tabs" role="tablist">
-    <button class="tab on" data-tab="audit" role="tab">New audit</button>
-    <button class="tab" data-tab="dash" role="tab">My dashboard</button>
-    <button class="tab" data-tab="public" role="tab">Public log</button>
-  </nav>
-
-  <div class="panel" id="tab-audit">
   <p class="hint" id="needsignin">Sign in above to run an audit.</p>
   <div id="app" hidden>
   <section class="card">
@@ -86,6 +97,13 @@
   </section>
 
   </div>
+
+  <section class="card" id="latest" hidden>
+    <h2>Latest entries <span class="hint">(read-only, permanent, one row per archive owner)</span></h2>
+    <table><thead><tr><th>Date</th><th>SC bets</th><th>Seed groups</th><th>Groups &lt;100%</th><th>z</th><th>RTP %</th></tr></thead>
+    <tbody id="pubrows"></tbody></table>
+    <div id="pubchart"></div>
+  </section>
   </div>
 
   <div class="panel" id="tab-dash" hidden>
@@ -104,15 +122,6 @@
     <details open><summary>Full written report</summary><pre id="dreport"></pre></details>
   </section>
   </div>
-  </div>
-
-  <div class="panel" id="tab-public" hidden>
-  <section class="card" id="community" hidden>
-    <h2>Public log <span class="hint">(read-only, permanent, one row per archive owner)</span></h2>
-    <table><thead><tr><th>Date</th><th>SC bets</th><th>Seed groups</th><th>Groups &lt;100%</th><th>z</th><th>RTP %</th></tr></thead>
-    <tbody id="pubrows"></tbody></table>
-    <div id="pubchart"></div>
-  </section>
   </div>
 
   <footer>Statistical audit of archive data only; it cannot prove how seeds were assigned. See the method notes in the report.</footer>

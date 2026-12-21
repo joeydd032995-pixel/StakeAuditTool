@@ -91,7 +91,7 @@
         `<text class="cm" x="${(cx + bw / 2 + 1).toFixed(1)}" y="${(f.y(exp[i] + (sd && sd[i] || 0)) - 4).toFixed(1)}" text-anchor="middle">${num(exp[i])}</text>`;
       s += `</g>` + catLabel(c, cx.toFixed(1), f.h - f.b + 16);
     });
-    return legend([["o", "Yours"], ["e", "Expected by chance (line = typical range)"]]) + svg(f, s, o.label || "Yours versus expected by chance");
+    return legend([["o", o.you || "Yours"], ["e", "Expected by chance (line = typical range)"]]) + svg(f, s, o.label || "Yours versus expected by chance");
   }
 
   // plain bars, optional dashed reference lines; vals may be negative (z-scores)
@@ -133,13 +133,14 @@
   const zWords = (z, what) => !isNum(z) ? "" : Math.abs(z) < 2
     ? "That is within the normal range for fair dealing."
     : z > 0 ? `That is higher than fair dealing usually produces (${what}).` : `That is lower than fair dealing usually produces (${what}).`;
-  const card = (title, how, body, take) => `<figure class="chart"><h3>${esc(title)}</h3><p class="how">${how}</p>${body}${take ? `<p class="take"><b>Your result:</b> ${take}</p>` : ""}</figure>`;
+  const card = (title, how, body, take, lab) => `<figure class="chart"><h3>${esc(title)}</h3><p class="how">${how}</p>${body}${take ? `<p class="take"><b>${lab || "Your result"}:</b> ${take}</p>` : ""}</figure>`;
   const tile = (items) => `<div class="tiles">${items.map(([k, v]) => `<div><b>${esc(v)}</b><span>${esc(k)}</span></div>`).join("")}</div>`;
 
   // ---------------------------------------------------------------- render
   function render(d) {
-    if (!d || !d.v) return '<p class="hint">No charts were saved with this older record.</p>';
+    if (!d || !d.v) return '<p class="hint">No chart data is available for this record.</p>';
     const out = [], G = d.groups;
+    if (d.partial) out.push(`<p class="note">This is an older record. Only its headline summary was saved, so just the charts that summary supports are shown. Run the audit again on your archive to get the full set.</p>`);
     if (d.head && d.head.length) {
       const nm = { lt100: "Lost money overall (below 100%)", lt98: "Below 98%", "lt97.75": "Below 97.75%" };
       const h = d.head[0];
@@ -239,7 +240,7 @@
         barChart(cats, vals, { ylabel: "Seed groups that lost money", fmt: (x) => num(x, 0), refs: isNum(t.m) ? [{ v: t.m, label: "Expected by chance (" + num(t.m) + ")", cls: "e" }] : [], cls: ["o", "o", "o"], label: "Losing seed groups after trimming seed ends" }),
         `${num(t.full, 0)} with all bets, ${num(t.l10, 0)} without the last 10, ${num(t.p10, 0)} without the last 10%. ${Math.abs(t.full - t.p10) <= Math.max(3, t.full * 0.1) ? "The pattern barely changes, so it does not depend on seed endings." : "Trimming changes the count noticeably."}`));
     }
-    return out.length ? `<div class="charts">${out.join("")}</div>` : '<p class="hint">Not enough data to draw charts for this archive.</p>';
+    return out.length > (d.partial ? 1 : 0) ? `<div class="charts">${out.join("")}</div>` : '<p class="hint">Not enough data to draw charts for this record.</p>';
   }
 
   // Public log: one bar per logged audit, how unusual it was
@@ -251,8 +252,48 @@
       tips: rs.map((x, i) => `Audit ${i + 1} (${(x.published_at || "").slice(0, 10)}): ${x.below_100_observed} of ${x.seed_groups} seed groups lost money, z ${sgn(x.below_100_z)}`), label: "How unusual each logged audit was" });
     return card("How unusual was each logged audit?",
       "One bar per audit in the log, oldest to newest. Bars inside the dashed lines are within the normal range for fair dealing; red bars are beyond it.",
-      body, `${ok} of ${rs.length} logged audits are within the normal range; ${rs.length - ok} are beyond it.`);
+      body, `${ok} of ${rs.length} logged audits are within the normal range; ${rs.length - ok} are beyond it.`, "Overall");
   }
 
-  window.Charts = { extract, render, publicLog };
+  // Older records saved only the headline summary: rebuild what that supports.
+  function fromPayload(p) {
+    p = p || {}; const d = { v: 1, partial: true, groups: p.seed_groups };
+    if (isNum(p.below_100_observed) && isNum(p.below_100_null_mean)) d.head = [{ k: "lt100", o: p.below_100_observed, m: p.below_100_null_mean, s: p.below_100_null_sd || 0, z: p.below_100_z }];
+    return d;
+  }
+
+  // All logged audits together: the front-page summary and charts
+  function pooled(rows) {
+    const rs = rows.filter((x) => isNum(x.below_100_z) && isNum(x.below_100_null_mean));
+    if (!rs.length) return { hero: "", charts: '<p class="hint">No audits have been logged yet. Be the first: run one below.</p>' };
+    const sum = (k) => rows.reduce((a, x) => a + (isNum(x[k]) ? x[k] : 0), 0);
+    const wager = sum("sc_wager"), payout = sum("sc_payout");
+    const obs = rs.reduce((a, x) => a + x.below_100_observed, 0), exp = rs.reduce((a, x) => a + x.below_100_null_mean, 0);
+    const sd = Math.sqrt(rs.reduce((a, x) => a + (x.below_100_null_sd || 0) ** 2, 0)), zp = sd ? (obs - exp) / sd : null;
+    const groups = rs.reduce((a, x) => a + (x.seed_groups || 0), 0);
+    const hero = tile([["Audits in the public log", num(rows.length, 0)], ["Bets analysed", num(sum("sc_bets"), 0)], ["Seed groups checked", num(sum("seed_groups"), 0)],
+      ["Money returned per 100 wagered", wager ? num((100 * payout) / wager, 1) : "—"]]);
+    const out = [];
+    out.push(card("Across every logged audit, how many seed groups lost money?",
+      "Each logged audit counts its seed groups that lost money. Here they are added up (red) and compared with what fair dealing would give (blue).",
+      pairChart(["All logged audits"], [obs], [exp], [sd], { ylabel: "Seed groups", you: "All logged audits", label: "Losing seed groups across all logged audits" }),
+      `${num(obs, 0)} of ${num(groups, 0)} seed groups lost money. Fair dealing would give about ${num(exp)} (typically ${num(Math.max(0, exp - sd))} to ${num(exp + sd)}). ${zWords(zp, "z = " + sgn(zp))}`, "Overall"));
+    const edges = [-3, -2, -1, 0, 1, 2, 3], cats = ["below −3", "−3 to −2", "−2 to −1", "−1 to 0", "0 to 1", "1 to 2", "2 to 3", "above 3"];
+    const share = [0.00135, 0.02140, 0.13591, 0.34134, 0.34134, 0.13591, 0.02140, 0.00135], cnt = new Array(8).fill(0);
+    rs.forEach((x) => { let i = 0; while (i < 7 && x.below_100_z >= edges[i]) i++; cnt[i]++; });
+    const inside = rs.filter((x) => Math.abs(x.below_100_z) < 2).length;
+    out.push(card("Do logged audits look like fair dealing?",
+      "Each audit gets a score (z) for how unusual it is. If every audit came from fair dealing, the red bars would match the blue ones: most audits near 0, about 19 in 20 between −2 and +2.",
+      pairChart(cats, cnt, share.map((v) => v * rs.length), null, { ylabel: "Audits", labels: false, you: "Logged audits", label: "Distribution of audit scores versus fair dealing" }),
+      `${inside} of ${rs.length} audits (${Math.round((100 * inside) / rs.length)}%) are within the normal range; fair dealing would give about ${Math.round(95.4)}%.` + (rs.length < 20 ? " The sample is still small, so treat this as early." : ""), "The picture"));
+    const rb = [[0, 90, "under 90%"], [90, 94, "90–94%"], [94, 96, "94–96%"], [96, 98, "96–98%"], [98, 100, "98–100%"], [100, 1e9, "100%+"]];
+    const rc = rb.map(([lo, hi]) => rows.filter((x) => isNum(x.sc_rtp_pct) && x.sc_rtp_pct >= lo && x.sc_rtp_pct < hi).length);
+    out.push(card("How much money came back in each audit?",
+      "Return rate (RTP) is the share of the money wagered that came back to the player. Advertised return rates are about 96–99%, so audits left of that lost more than advertised.",
+      barChart(rb.map((b) => b[2]), rc, { ylabel: "Audits", fmt: (v) => num(v, 0), label: "Audits by return rate" }),
+      `Overall, ${num((100 * payout) / (wager || 1), 1)}% of the money wagered across all logged audits came back.`, "Overall"));
+    return { hero, charts: `<div class="charts">${out.join("")}</div>` };
+  }
+
+  window.Charts = { extract, render, publicLog, fromPayload, pooled };
 })();

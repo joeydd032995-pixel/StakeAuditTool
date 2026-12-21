@@ -45,3 +45,4 @@ svg .ln{fill:none;stroke-width:2.2}svg .ln.o{stroke:var(--obs)}svg .ln.e{stroke:
 .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
 .tiles div{border:1px solid var(--bd);border-radius:8px;padding:10px}.tiles b{display:block;font-size:20px}.tiles span{font-size:12.5px;opacity:.7}
 .sw.r{background:var(--fg);opacity:.55}
+.whobar{margin:10px 0}.whobar button{margin-left:10px;padding:4px 10px}

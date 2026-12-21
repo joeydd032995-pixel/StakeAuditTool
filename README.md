@@ -306,3 +306,8 @@ expected, return bands, running count over time, per-game checks, stopping rules
 plain-language caption. A small chart-data object (`Charts.extract`) is saved with each dashboard record
 (`user_audits.charts`, migration 009), so saved audits show their charts again. The public tab charts one bar per logged
 audit from the public aggregates only.
+
+The front page is the public log: summary tiles and pooled charts across every logged audit (losing seed groups vs
+expected, how audit scores compare with fair dealing, return rates), then sign-in and the new-audit form, then the latest
+entries. Older dashboard records that have no saved chart data are rebuilt on the fly from their saved summary
+(`Charts.fromPayload`), so every record shows whatever charts its saved numbers support.
