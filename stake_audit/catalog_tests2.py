@@ -180,6 +180,21 @@ def account_total_vs_stated_edge(bets, sigma_override=None):
                    for b in sc
                    if str(b["game"]).lower() in STATED_RTP)
     sigma = sigma_override if sigma_override else math.sqrt(variance)
+    game_var = collections.defaultdict(float)
+    for b in sc:
+        if str(b["game"]).lower() in STATED_RTP:
+            game_var[b["game"]] += (b["amount"] ** 2
+                                    * stratum_var.get(stratum_of(b), 0.0))
+    per_game = []
+    for g, (gw, gp) in sorted(by_game.items()):
+        sg = math.sqrt(game_var[g])
+        st = STATED_RTP[str(g).lower()]
+        per_game.append({
+            "game": g, "wager_sc": round(gw, 2),
+            "rtp_pct": round(100 * gp / gw, 2) if gw else None,
+            "stated_rtp_pct": round(100 * st, 2),
+            "excess_loss_sc": round(gw * st - gp, 2),
+            "z_vs_stated": round((gp - gw * st) / sg, 2) if sg else None})
     expected_loss = wager - expected_payout
     actual_loss = wager - actual_payout
     excess = actual_loss - expected_loss
@@ -194,6 +209,7 @@ def account_total_vs_stated_edge(bets, sigma_override=None):
         "excess_loss_sc": round(excess, 2),
         "sigma_sc": round(sigma, 2),
         "z": round(z, 2) if z is not None else None,
+        "per_game": per_game,
         "plain_statement": (
             "The money total is within ordinary variance at these bet "
             "sizes (|z| < 2), so it neither supports nor contradicts the "

@@ -297,3 +297,12 @@ because the built-in email sender is heavily rate-limited.
 `stake_audit/sanitize.py` reduces uploaded files to the fields the audit needs before analysis and
 discards original file names; reports only list removed field *names* and counts. Server seeds are never used or kept (`serverSeed` fields are dropped). Test: `python tests/test_sanitize.py`.
 The web app's Python copy is bundled at build time by `scripts/build.js` (no demo generator shipped).
+
+## Tabs and charts
+
+The page has three tabs: **New audit**, **My dashboard** (private, sign-in required) and **Public log** (read-only).
+`public/charts.js` draws the charts from the audit's own numbers (plain SVG, no libraries): losing seed groups vs
+expected, return bands, running count over time, per-game checks, stopping rules, seed-end trimming, and more, each with a
+plain-language caption. A small chart-data object (`Charts.extract`) is saved with each dashboard record
+(`user_audits.charts`, migration 009), so saved audits show their charts again. The public tab charts one bar per logged
+audit from the public aggregates only.

@@ -35,6 +35,14 @@
     <span id="acctstatus" class="status"></span>
   </section>
 
+  <nav class="tabs" role="tablist">
+    <button class="tab on" data-tab="audit" role="tab">New audit</button>
+    <button class="tab" data-tab="dash" role="tab">My dashboard</button>
+    <button class="tab" data-tab="public" role="tab">Public log</button>
+  </nav>
+
+  <div class="panel" id="tab-audit">
+  <p class="hint" id="needsignin">Sign in above to run an audit.</p>
   <div id="app" hidden>
   <section class="card">
     <h2>1. Upload</h2>
@@ -63,7 +71,8 @@
       <button id="dl-json" class="secondary">report.json</button>
       <button id="dl-csv" class="secondary">seed_groups.csv</button>
     </div>
-    <pre id="report"></pre>
+    <div id="charts"></div>
+    <details open><summary>Full written report</summary><pre id="report"></pre></details>
   </section>
 
   <section class="card" id="pub" hidden>
@@ -76,6 +85,12 @@
     <span id="pubstatus" class="status"></span>
   </section>
 
+  </div>
+  </div>
+
+  <div class="panel" id="tab-dash" hidden>
+  <p class="hint" id="needsignin2">Sign in above to see your dashboard.</p>
+  <div id="dashwrap" hidden>
   <section class="card" id="dash">
     <h2>Your dashboard <span class="hint">(private to you)</span></h2>
     <p class="hint">You can delete dashboard records at any time. Deleting a record removes only your private copy (summary and saved report); the matching public log entry is retained.</p>
@@ -83,17 +98,27 @@
     <tbody id="dashrows"></tbody></table>
     <span id="dashstatus" class="status"></span>
   </section>
+  <section class="card" id="detail" hidden>
+    <h2>Saved audit <button class="secondary" id="closedetail" style="float:right">Close</button></h2>
+    <div id="dcharts"></div>
+    <details open><summary>Full written report</summary><pre id="dreport"></pre></details>
+  </section>
+  </div>
   </div>
 
+  <div class="panel" id="tab-public" hidden>
   <section class="card" id="community" hidden>
     <h2>Public log <span class="hint">(read-only, permanent, one row per archive owner)</span></h2>
     <table><thead><tr><th>Date</th><th>SC bets</th><th>Seed groups</th><th>Groups &lt;100%</th><th>z</th><th>RTP %</th></tr></thead>
     <tbody id="pubrows"></tbody></table>
+    <div id="pubchart"></div>
   </section>
+  </div>
 
   <footer>Statistical audit of archive data only; it cannot prove how seeds were assigned. See the method notes in the report.</footer>
 </main>
 <script src="config.js"></script>
+<script src="charts.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

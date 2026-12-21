@@ -13,7 +13,15 @@ const origin = () => location.origin + location.pathname;
 
 const worker = new Worker("worker.js");
 let outputs = null, payload = null, working = true, signedIn = false, ready = false;
-let dashId = null, autoDone = false;
+let dashId = null, autoDone = false, chartsData = null;
+
+// ---------- tabs ----------
+function showTab(t) {
+  document.querySelectorAll(".tab").forEach((b) => b.classList.toggle("on", b.dataset.tab === t));
+  document.querySelectorAll(".panel").forEach((p) => { p.hidden = p.id !== "tab-" + t; });
+}
+document.querySelector(".tabs").onclick = (e) => { if (e.target.dataset && e.target.dataset.tab) showTab(e.target.dataset.tab); };
+$("closedetail").onclick = () => { $("detail").hidden = true; };
 
 function setStatus(t) { $("status").textContent = t; }
 function updateRun() { $("run").disabled = working || !ready || !signedIn || !$("consent").checked; }
@@ -84,17 +92,18 @@ $("magic").onclick = async () => {
 $("signout").onclick = () => {
   localStorage.removeItem(SKEY); localStorage.removeItem(PKEY);
   outputs = payload = null; $("report").textContent = ""; $("payload").textContent = "";
-  $("dashrows").innerHTML = ""; $("out").hidden = true; $("pub").hidden = true;
+  $("dashrows").innerHTML = ""; $("out").hidden = true; $("pub").hidden = true; $("detail").hidden = true; $("charts").innerHTML = ""; chartsData = null;
   renderAuth("Signed out.");
 };
 
 async function renderAuth(msg) {
-  if (!ENABLED()) { $("app").hidden = false; signedIn = true; updateRun(); return; }
+  if (!ENABLED()) { $("app").hidden = false; $("dashwrap").hidden = false; $("needsignin").hidden = $("needsignin2").hidden = true; signedIn = true; updateRun(); return; }
   $("auth").hidden = false;
   if (msg) $("acctstatus").textContent = msg;
   const tok = await getToken().catch(() => null);
   signedIn = !!tok;
   $("signedout").hidden = signedIn; $("signedin").hidden = !signedIn; $("app").hidden = !signedIn;
+  $("dashwrap").hidden = !signedIn; $("needsignin").hidden = $("needsignin2").hidden = signedIn;
   if (signedIn) { $("whoami").textContent = "Signed in as " + (jwt(tok).email || "your account") + "."; loadDashboard(); }
   updateRun();
 }
@@ -107,17 +116,25 @@ worker.onmessage = (e) => {
   else if (m.type === "progress") { $("bar").hidden = false; $("bar").value = (100 * m.done) / m.total; }
   else if (m.type === "done") {
     $("bar").hidden = true; busy(false); setStatus("Done.");
-    outputs = m; payload = JSON.parse(m.payload); showReport(m.txt, true);
+    outputs = m; payload = JSON.parse(m.payload);
+    try { chartsData = window.Charts ? Charts.extract(JSON.parse(m.json)) : null; } catch (err) { chartsData = null; }
+    showReport(m.txt, true, chartsData);
     if (ENABLED()) afterAudit(m.txt);
   } else if (m.type === "error") { $("bar").hidden = true; busy(false); setStatus("Error: " + m.text); }
 };
 worker.onerror = (e) => { busy(false); setStatus("Worker error: " + e.message); };
 busy(true);
 
-function showReport(txt, fresh) {
-  $("report").textContent = txt; $("out").hidden = false;
-  $("dl-json").hidden = $("dl-csv").hidden = !fresh;
-  $("out").scrollIntoView({ behavior: "smooth" });
+function showReport(txt, fresh, charts) {
+  const html = window.Charts ? Charts.render(charts) : "";
+  if (fresh) {
+    $("charts").innerHTML = html; $("report").textContent = txt; $("out").hidden = false;
+    $("dl-json").hidden = $("dl-csv").hidden = false;
+    showTab("audit"); $("out").scrollIntoView({ behavior: "smooth" });
+  } else {
+    $("dcharts").innerHTML = html; $("dreport").textContent = txt; $("detail").hidden = false;
+    showTab("dash"); $("detail").scrollIntoView({ behavior: "smooth" });
+  }
 }
 const read = async (f) => ({ name: f.name, buffer: await f.arrayBuffer() });
 $("run").onclick = async () => {
@@ -155,7 +172,7 @@ async function afterAudit(txt) {
   try {
     const report = txt.length > 350000 ? txt.slice(0, 350000) + "\n[report truncated]" : txt;
     const r = await rest("user_audits?select=id,public_id", { method: "POST", headers: { Prefer: "return=representation" },
-      body: JSON.stringify({ archive_fingerprint: payload.archive_fingerprint, payload, report_txt: report }) });
+      body: JSON.stringify({ archive_fingerprint: payload.archive_fingerprint, payload, report_txt: report, charts: chartsData }) });
     if (r.status === 409) {
       const q = await rest("user_audits?select=id,public_id&archive_fingerprint=eq." + payload.archive_fingerprint);
       const [row] = await q.json(); dashId = row && row.id;
@@ -239,9 +256,9 @@ $("dashrows").onclick = async (e) => {
   const v = e.target.dataset && e.target.dataset.view, d = e.target.dataset && e.target.dataset.del;
   try {
     if (v) {
-      const r = await rest("user_audits?select=report_txt&id=eq." + encodeURIComponent(v));
+      const r = await rest("user_audits?select=report_txt,charts&id=eq." + encodeURIComponent(v));
       const [row] = await r.json(); if (!row) throw new Error("not found");
-      outputs = { txt: row.report_txt }; showReport(row.report_txt, false);
+      outputs = { txt: row.report_txt }; showReport(row.report_txt, false, row.charts);
     } else if (d) {
       if (!confirm("Delete this record from your dashboard?" + (e.target.dataset.pub
         ? "\n\nThe matching public log entry is permanent and will be retained." : ""))) return;
@@ -268,6 +285,7 @@ async function loadPublic() {
       `<tr><td>${esc(x.published_at.slice(0, 10))}</td><td>${fmt(x.sc_bets)}</td><td>${fmt(x.seed_groups)}</td>` +
       `<td>${fmt(x.below_100_observed)}</td><td>${fmt(x.below_100_z)}</td><td>${fmt(x.sc_rtp_pct)}</td></tr>`).join("")
       : '<tr><td colspan="6">No published results yet.</td></tr>';
+    $("pubchart").innerHTML = window.Charts ? Charts.publicLog(rows) : "";
   } catch (e) { $("pubrows").innerHTML = '<tr><td colspan="6">Could not load results.</td></tr>'; }
 }
 

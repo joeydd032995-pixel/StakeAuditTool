@@ -19,3 +19,29 @@ table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;p
 label.consent{font-weight:400;border:1px solid var(--bd);border-radius:8px;padding:10px}
 .note{font-size:.9em;border-left:3px solid #8a93b8;padding:6px 10px;margin:8px 0;opacity:.9}
 input[type=email],input[type=password]{display:block;margin-top:4px;font:inherit;padding:6px 8px;min-width:220px;background:var(--bg);color:var(--fg);border:1px solid var(--bd);border-radius:6px}
+
+/* tabs */
+.tabs{display:flex;gap:6px;border-bottom:1px solid var(--bd);margin:18px 0 0}
+.tab{background:transparent;color:var(--fg);border:0;border-bottom:3px solid transparent;border-radius:0;padding:10px 14px;opacity:.7}
+.tab.on{border-bottom-color:var(--ac);opacity:1;font-weight:600}
+.panel[hidden]{display:none}
+/* charts */
+:root{--obs:#e8504f;--exp:#3f6fd6;--band:rgba(63,111,214,.16);--grid:rgba(128,128,128,.22)}
+@media (prefers-color-scheme:dark){:root{--obs:#f06f6d;--exp:#6d93f0;--band:rgba(109,147,240,.2)}}
+.charts{display:grid;gap:16px;margin:12px 0}
+figure.chart{margin:0;border:1px solid var(--bd);border-radius:8px;padding:12px 14px;background:var(--bg)}
+figure.chart h3{margin:0 0 4px;font-size:16px}
+.how{margin:0 0 8px;font-size:13.5px;opacity:.8}.take{margin:8px 0 0;font-size:14px}
+figure.chart svg{width:100%;height:auto;display:block;font:11px system-ui,sans-serif}
+svg .grid{stroke:var(--grid);stroke-width:1}svg .axis{stroke:var(--fg);opacity:.5}
+svg .ct{fill:var(--fg);font-size:11px}svg .cm{fill:var(--fg);opacity:.65;font-size:11px}
+svg rect.o,svg circle.o{fill:var(--obs)}svg rect.e{fill:var(--exp)}
+svg .wh{stroke:var(--fg);opacity:.7;stroke-width:1.5}
+svg .ref{stroke:var(--fg);opacity:.55;stroke-dasharray:5 4}svg .ref.o{stroke:var(--obs);opacity:1;stroke-width:2;stroke-dasharray:none}svg .ref.e{stroke:var(--exp);opacity:1}
+svg .ln{fill:none;stroke-width:2.2}svg .ln.o{stroke:var(--obs)}svg .ln.e{stroke:var(--exp)}svg .band{fill:var(--band)}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12.5px;margin:2px 0 4px}
+.legend .sw{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px}
+.sw.o{background:var(--obs)}.sw.e{background:var(--exp)}.sw.b{background:var(--band);border:1px solid var(--exp)}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
+.tiles div{border:1px solid var(--bd);border-radius:8px;padding:10px}.tiles b{display:block;font-size:20px}.tiles span{font-size:12.5px;opacity:.7}
+.sw.r{background:var(--fg);opacity:.55}
