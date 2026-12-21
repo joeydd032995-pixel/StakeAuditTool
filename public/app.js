@@ -213,7 +213,7 @@ async function publishNow() {
     }
     save(PKEY, prev.concat([{ fp: payload.archive_fingerprint, at: new Date().toISOString().slice(0, 10) }]));
     if (dashId) await rest("user_audits?id=eq." + dashId, { method: "PATCH", body: JSON.stringify({ public_id: j.id }) }).catch(() => {});
-    $("pubstatus").textContent = "Added to the public log. You can remove it any time from your dashboard." +
+    $("pubstatus").textContent = "Added to the public log. It is permanent and stays in the log even if you later delete your dashboard record." +
       (j.merged_with_existing ? " It replaces your earlier, smaller version in the pooled totals." : "");
     loadPublic(); loadDashboard();
   } catch (err) { failRetry("Could not add to the public log: " + err.message); }
@@ -243,13 +243,13 @@ $("dashrows").onclick = async (e) => {
       const [row] = await r.json(); if (!row) throw new Error("not found");
       outputs = { txt: row.report_txt }; showReport(row.report_txt, false);
     } else if (d) {
-      if (!confirm("Delete this audit from your dashboard" + (e.target.dataset.pub ? " and remove its row from the public log" : "") + "?")) return;
+      if (!confirm("Delete this record from your dashboard?" + (e.target.dataset.pub
+        ? "\n\nThe matching public log entry is permanent and will be retained." : ""))) return;
       e.target.disabled = true;
-      if (e.target.dataset.pub) await rest("public_audit_metrics?id=eq." + encodeURIComponent(e.target.dataset.pub), { method: "DELETE" });
       const r = await rest("user_audits?id=eq." + encodeURIComponent(d), { method: "DELETE" });
       if (!r.ok) throw new Error(r.status);
-      $("dashstatus").textContent = "Deleted.";
-      loadDashboard(); loadPublic();
+      $("dashstatus").textContent = "Deleted from your dashboard." + (e.target.dataset.pub ? " The public log entry is retained." : "");
+      loadDashboard();
     }
   } catch (err) { $("dashstatus").textContent = "Failed: " + err.message; e.target.disabled = false; }
 };

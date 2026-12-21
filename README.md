@@ -281,10 +281,11 @@ An account (email + password, or an emailed link) is required to run an audit. A
 Each audit is saved to a **private dashboard** (`public.user_audits`, migration `007`): the aggregate summary
 numbers and the plain-text report, never the archive files. Row-level security means only the owner can read,
 add or delete their rows; nobody can edit the saved report. Viewing and deleting happen from the dashboard;
-deleting an audit also removes its row from the public log.
+deleting a dashboard record removes only the private copy.
 
 Every audit's aggregate summary is also added to the **public log** automatically after the user ticks the
-consent box (Turnstile + duplicate checks apply; `/api/publish` requires a signed-in user). Everyone can read the
+consent box (which states that public log entries are permanent: they cannot be deleted or edited through the
+API, survive deletion of the dashboard record, and are kept, ownerless, if the account is closed; migration `008`) (Turnstile + duplicate checks apply; `/api/publish` requires a signed-in user). Everyone can read the
 public aggregate columns (owner id hidden); nobody can update.
 
 Supabase settings: set **Site URL**/**Redirect URLs** to the deployed site, keep CAPTCHA protection off, and

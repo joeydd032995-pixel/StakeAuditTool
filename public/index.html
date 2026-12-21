@@ -41,7 +41,7 @@
     <label>Your archive files <span class="hint">(daily JSON files from your bet archive, or a pre-parsed CSV; select them all at once)</span>
       <input id="files" type="file" multiple accept=".json,.csv"></label>
     <p class="hint">Only archive files are needed (no server seeds). Names, emails, IDs and other unneeded fields are removed on load, and original file names are discarded.</p>
-    <label class="consent"><input type="checkbox" id="consent"> <b>I understand that my bet data will be logged in the public log.</b>
+    <label class="consent"><input type="checkbox" id="consent"> <b>I understand that my bet data will be logged in the public log, and that public log entries are permanent and cannot be deleted.</b>
       Only aggregate results are logged: no individual bets, files, names or seeds.</label>
     <p class="note" id="privacy-note">Everything is analysed in your browser: personal information is stripped automatically before analysis, and your personal information is never stored or sent anywhere.</p>
     <details><summary>Advanced</summary>
@@ -69,7 +69,7 @@
   <section class="card" id="pub" hidden>
     <h2>3. Saved and logged</h2>
     <p id="savestatus" class="status"></p>
-    <p>Each audit is saved to your private dashboard below (summary numbers and the text report, never your files) and its aggregate summary is added to the public log. Duplicate archives are detected from one-way hashes (exact repeats and overlapping bets) and are not added to the public log twice. Rows you add can be deleted from your dashboard.</p>
+    <p>Each audit is saved to your private dashboard below (summary numbers and the text report, never your files) and its aggregate summary is added to the public log. Duplicate archives are detected from one-way hashes (exact repeats and overlapping bets) and are not added to the public log twice. Public log entries are permanent and are kept even if you delete the audit from your dashboard or close your account.</p>
     <details><summary>Exactly what is sent to the public log</summary><pre id="payload"></pre></details>
     <div id="ts"></div>
     <button id="publish" class="secondary" hidden>Retry adding to public log</button>
@@ -78,6 +78,7 @@
 
   <section class="card" id="dash">
     <h2>Your dashboard <span class="hint">(private to you)</span></h2>
+    <p class="hint">You can delete dashboard records at any time. Deleting a record removes only your private copy (summary and saved report); the matching public log entry is retained.</p>
     <table><thead><tr><th>Date</th><th>Records</th><th>SC bets</th><th>RTP %</th><th>Groups &lt;100%</th><th>z</th><th>Public</th><th></th></tr></thead>
     <tbody id="dashrows"></tbody></table>
     <span id="dashstatus" class="status"></span>
@@ -85,7 +86,7 @@
   </div>
 
   <section class="card" id="community" hidden>
-    <h2>Public log <span class="hint">(read-only, everyone's aggregates, one row per archive owner)</span></h2>
+    <h2>Public log <span class="hint">(read-only, permanent, one row per archive owner)</span></h2>
     <table><thead><tr><th>Date</th><th>SC bets</th><th>Seed groups</th><th>Groups &lt;100%</th><th>z</th><th>RTP %</th></tr></thead>
     <tbody id="pubrows"></tbody></table>
   </section>
