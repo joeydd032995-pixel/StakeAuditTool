@@ -54,7 +54,7 @@ function validate(p) {
   return { clean: c };
 }
 
-const STATUS = { forbidden: 500, rate_limited: 429, duplicate_archive: 409, already_have_larger_or_equal: 409, invalid_keys: 400 };
+const STATUS = { sign_in_required: 401,  forbidden: 500, rate_limited: 429, duplicate_archive: 409, already_have_larger_or_equal: 409, invalid_keys: 400 };
 
 async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store");
@@ -81,7 +81,8 @@ async function handler(req, res) {
 
   let userId = null;
   const auth = req.headers.authorization || "";
-  if (auth.startsWith("Bearer ")) {
+  if (!auth.startsWith("Bearer ")) return res.status(401).json({ error: "sign_in_required" });
+  {
     const u = await fetch(URL_ + "/auth/v1/user", { headers: { apikey: KEY, Authorization: auth } })
       .then((r) => (r.ok ? r.json() : null)).catch(() => null);
     if (!u || !u.id) return res.status(401).json({ error: "invalid_session" });

@@ -275,17 +275,21 @@ matches the registered hash) and `TURNSTILE_SECRET` (Cloudflare Turnstile secret
 To enable optional anonymous publication, fill `public/config.js` with the Supabase
 project URL and anon (publishable) key after applying `supabase/migrations/001_public_audit_metrics.sql`.
 
-### Data access model (v1.4 web app)
+### Accounts and the private dashboard (v1.5 web app)
 
-Anonymous Sign-Ins are **not** used. To run an audit the user must tick a consent box ("I understand that my
-bet data will be logged in the public log"), because every audit's aggregate summary is added to the public
-log automatically (no individual bets, files, names or seeds; Turnstile + duplicate checks apply).
+An account (email + password, or an emailed link) is required to run an audit. Anonymous Sign-Ins stay off.
+Each audit is saved to a **private dashboard** (`public.user_audits`, migration `007`): the aggregate summary
+numbers and the plain-text report, never the archive files. Row-level security means only the owner can read,
+add or delete their rows; nobody can edit the saved report. Viewing and deleting happen from the dashboard;
+deleting an audit also removes its row from the public log.
 
-- **Not signed in** (default): the row is anonymous and cannot be deleted by anyone through the site.
-- **Signed in with an emailed link** (optional): rows are tied to the account; the owner can list and delete them
-  from any device. In Supabase set **Site URL**/**Redirect URLs** to the deployed site and keep CAPTCHA protection off.
+Every audit's aggregate summary is also added to the **public log** automatically after the user ticks the
+consent box (Turnstile + duplicate checks apply; `/api/publish` requires a signed-in user). Everyone can read the
+public aggregate columns (owner id hidden); nobody can update.
 
-Everyone can read the aggregate columns (the owner id is hidden); nobody can update.
+Supabase settings: set **Site URL**/**Redirect URLs** to the deployed site, keep CAPTCHA protection off, and
+consider turning **Confirm email** off (Authentication → Sign In / Providers → Email) or configuring custom SMTP,
+because the built-in email sender is heavily rate-limited.
 
 ### Personal-information removal (`--strip-personal`, always on in the web app)
 
